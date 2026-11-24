@@ -1,7 +1,22 @@
+import type { ExistingFile } from "../../../../components/CustomInputFile";
 import type { CatalogData, CatalogDataPayload } from "../type";
 
 export type CatalogFormData = {
   [K in keyof CatalogDataPayload]: string;
+};
+
+export const CATALOG_MAX_FILE_SIZE = 1024 * 1024 * 1024;
+
+export type CatalogFileFormData = {
+  arquivo: File | null;
+  arquivoExistente: ExistingFile | null;
+  removerArquivo: boolean;
+};
+
+export const initialCatalogFileForm: CatalogFileFormData = {
+  arquivo: null,
+  arquivoExistente: null,
+  removerArquivo: false,
 };
 
 export const initialCatalogForm: CatalogFormData = {
@@ -154,4 +169,45 @@ export function validateCatalogForm(form: CatalogFormData): string | null {
   }
 
   return null;
+}
+
+export function catalogToFileForm(catalog: CatalogData): CatalogFileFormData {
+  return {
+    arquivo: null,
+
+    arquivoExistente:
+      catalog.NO_ARQUIVO && catalog.DS_OBJECT_KEY
+        ? {
+            name: catalog.NO_ARQUIVO,
+            size: catalog.NU_TAMANHO_BYTES,
+            contentType: catalog.DS_CONTENT_TYPE,
+          }
+        : null,
+
+    removerArquivo: false,
+  };
+}
+
+export function hasCatalogFileChanges(fileForm: CatalogFileFormData): boolean {
+  return fileForm.arquivo !== null || fileForm.removerArquivo;
+}
+
+export function formToCatalogFormData(
+  payload: Record<string, unknown>,
+  fileForm: CatalogFileFormData,
+  isEditing: boolean = false,
+): FormData {
+  const formData = new FormData();
+
+  formData.append("payload", JSON.stringify(payload));
+
+  if (fileForm.arquivo !== null) {
+    formData.append("arquivo", fileForm.arquivo, fileForm.arquivo.name);
+  }
+
+  if (isEditing) {
+    formData.append("remover_arquivo", String(fileForm.removerArquivo));
+  }
+
+  return formData;
 }

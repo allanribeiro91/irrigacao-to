@@ -62,8 +62,14 @@ apiClient.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem("access_token");
 
+    // Autenticação
     if (token) {
       config.headers.set("Authorization", `Bearer ${token}`);
+    }
+
+    // Suporte a multipart/form-data
+    if (config.data instanceof FormData) {
+      config.headers.delete("Content-Type");
     }
 
     return config;

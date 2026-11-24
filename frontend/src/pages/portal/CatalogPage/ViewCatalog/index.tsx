@@ -2,9 +2,12 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import {
   CalendarDays,
+  CheckCircle2,
   ExternalLink,
   FileText,
+  FileX,
   Globe2,
+  HardDrive,
   Info,
   Layers3,
   Link2,
@@ -14,7 +17,7 @@ import {
 import { apiGet } from "../../../../api/requests/get";
 import API_PATHS from "../../../../api/paths";
 import { getApiErrorMessage, isApiCancel } from "../../../../api/client";
-
+import { formatFileSize } from "../../../../components/CustomInputFile/utils";
 import { getDominioLabelByKey } from "../../../../config/dominios";
 
 import type { CatalogData } from "../type";
@@ -83,7 +86,6 @@ function getSafeUrl(value: string | null | undefined): string | null {
 // =========================================================
 // METADATA FIELD
 // =========================================================
-
 function MetadataField({
   label,
   value,
@@ -147,7 +149,6 @@ function MetadataField({
 // =========================================================
 // METADATA SECTION
 // =========================================================
-
 function MetadataSection({
   title,
   icon,
@@ -169,9 +170,98 @@ function MetadataSection({
 }
 
 // =========================================================
+// CATALOG FILE INFO
+// =========================================================
+interface CatalogFileInfoProps {
+  catalog: CatalogData;
+}
+
+function CatalogFileInfo({ catalog }: CatalogFileInfoProps) {
+  const hasFile = Boolean(catalog.NO_ARQUIVO && catalog.DS_OBJECT_KEY);
+
+  const objectName = catalog.DS_OBJECT_KEY?.split("/").pop();
+
+  const uuid = objectName?.replace(/\.[^.]+$/, "") ?? null;
+
+  return (
+    <MetadataSection
+      title="Arquivo de dados"
+      icon={<HardDrive size={16} />}
+      columns={3}
+    >
+      {!hasFile ? (
+        <div className="view-catalog__file-empty">
+          <FileX size={22} aria-hidden="true" />
+
+          <span>Nenhum arquivo associado a este conjunto de dados.</span>
+        </div>
+      ) : (
+        <div className="view-catalog__file">
+          {/* CABEÇALHO DO ARQUIVO */}
+
+          <div className="view-catalog__file-header">
+            <div className="view-catalog__file-icon">
+              <FileText size={23} aria-hidden="true" />
+            </div>
+
+            <div className="view-catalog__file-info">
+              <span
+                className="view-catalog__file-name"
+                title={catalog.NO_ARQUIVO ?? undefined}
+              >
+                {catalog.NO_ARQUIVO}
+              </span>
+            </div>
+
+            <CheckCircle2
+              size={19}
+              className="view-catalog__file-check"
+              aria-label="Arquivo associado"
+            />
+          </div>
+
+          {/* IDENTIFICAÇÃO DO OBJETO */}
+          <div className="view-catalog__file-grid view-catalog__file-grid--3">
+            <MetadataField
+              label="Folder"
+              value={catalog.CO_SEQ_CATALOGO_DADO}
+            />
+
+            <MetadataField label="UUID" value={uuid} />
+
+            <MetadataField
+              label="Data de upload"
+              value={
+                catalog.DT_UPLOAD ? formatDateTime(catalog.DT_UPLOAD) : null
+              }
+            />
+          </div>
+
+          {/* CARACTERÍSTICAS DO ARQUIVO */}
+          <div className="view-catalog__file-grid view-catalog__file-grid--2">
+            <MetadataField
+              label="Tamanho"
+              value={
+                catalog.NU_TAMANHO_BYTES != null
+                  ? formatFileSize(catalog.NU_TAMANHO_BYTES)
+                  : null
+              }
+            />
+
+            <MetadataField
+              label="Tipo de conteúdo"
+              value={catalog.DS_CONTENT_TYPE}
+            />
+          </div>
+        </div>
+      )}
+    </MetadataSection>
+  );
+}
+
+// =========================================================
 // VIEW CATALOG
 // =========================================================
-
 export function ViewCatalog({ catalogId }: ViewCatalogProps) {
   const [catalog, setCatalog] = useState<CatalogData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -269,7 +359,6 @@ export function ViewCatalog({ catalogId }: ViewCatalogProps) {
       {/* ===================================================
           IDENTIFICAÇÃO
          =================================================== */}
-
       <MetadataSection
         title="Identificação"
         icon={<FileText size={16} />}
@@ -291,7 +380,6 @@ export function ViewCatalog({ catalogId }: ViewCatalogProps) {
       {/* ===================================================
           CLASSIFICAÇÃO
          =================================================== */}
-
       <MetadataSection
         title="Classificação"
         icon={<Layers3 size={16} />}
@@ -324,7 +412,6 @@ export function ViewCatalog({ catalogId }: ViewCatalogProps) {
       {/* ===================================================
           FONTE E ORIGEM
          =================================================== */}
-
       <MetadataSection
         title="Fonte e origem"
         icon={<Link2 size={16} />}
@@ -366,7 +453,6 @@ export function ViewCatalog({ catalogId }: ViewCatalogProps) {
       {/* ===================================================
           ATUALIZAÇÃO E REFERÊNCIA
          =================================================== */}
-
       <MetadataSection
         title="Atualização e referência"
         icon={<CalendarDays size={16} />}
@@ -429,7 +515,6 @@ export function ViewCatalog({ catalogId }: ViewCatalogProps) {
       {/* ===================================================
           ABRANGÊNCIA TERRITORIAL
          =================================================== */}
-
       <MetadataSection
         title="Abrangência territorial"
         icon={<Globe2 size={16} />}
@@ -445,7 +530,6 @@ export function ViewCatalog({ catalogId }: ViewCatalogProps) {
       {/* ===================================================
           INFORMAÇÕES COMPLEMENTARES
          =================================================== */}
-
       {(catalog.DS_LIMITACOES || catalog.DS_OBSERVACOES) && (
         <MetadataSection
           title="Informações complementares"
@@ -467,6 +551,11 @@ export function ViewCatalog({ catalogId }: ViewCatalogProps) {
           />
         </MetadataSection>
       )}
+
+      {/* ===================================================
+      ARQUIVO DE DADOS
+    =================================================== */}
+      <CatalogFileInfo catalog={catalog} />
     </div>
   );
 }

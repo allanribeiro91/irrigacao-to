@@ -52,6 +52,15 @@ class CatalogoDadoResponse(CatalogoDadoBase):
 
     CO_SEQ_CATALOGO_DADO: int
 
+    # Armazenamento do arquivo
+    NO_ARQUIVO: str | None = None
+    DS_OBJECT_KEY: str | None = None
+    NU_TAMANHO_BYTES: int | None = None
+    DS_CONTENT_TYPE: str | None = None
+    DS_CHECKSUM: str | None = None
+    DT_UPLOAD: datetime | None = None
+
+    # Auditoria
     DT_REGISTRO: datetime
     CO_USUARIO_REGISTRO: int
 

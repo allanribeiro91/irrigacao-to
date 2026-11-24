@@ -35,6 +35,14 @@ CREATE TABLE TB_CATALOGO_DADO (
     DS_GRANULARIDADE           VARCHAR(150),
     DS_LIMITACOES              TEXT,
 
+    -- Armazenamento do arquivo
+    NO_ARQUIVO                  VARCHAR(255),
+    DS_OBJECT_KEY              TEXT,
+    NU_TAMANHO_BYTES            BIGINT,
+    DS_CONTENT_TYPE            VARCHAR(255),
+    DS_CHECKSUM                VARCHAR(64),
+    DT_UPLOAD                  TIMESTAMPTZ,
+
     -- Auditoria e exclusão lógica
     DT_REGISTRO                TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CO_USUARIO_REGISTRO         BIGINT NOT NULL,

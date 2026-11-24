@@ -41,6 +41,14 @@ class CatalogoDado(Base):
     DS_GRANULARIDADE: Mapped[str | None] = mapped_column("ds_granularidade",String(150))
     DS_LIMITACOES: Mapped[str | None] = mapped_column("ds_limitacoes",Text)
 
+    # Armazenamento do arquivo
+    NO_ARQUIVO: Mapped[str | None] = mapped_column("no_arquivo", String(255))
+    DS_OBJECT_KEY: Mapped[str | None] = mapped_column("ds_object_key", Text, unique=True)
+    NU_TAMANHO_BYTES: Mapped[int | None] = mapped_column("nu_tamanho_bytes", BigInteger)
+    DS_CONTENT_TYPE: Mapped[str | None] = mapped_column("ds_content_type", String(255))
+    DS_CHECKSUM: Mapped[str | None] = mapped_column("ds_checksum", String(64))
+    DT_UPLOAD: Mapped[datetime | None] = mapped_column("dt_upload", DateTime(timezone=True))
+
     # Auditoria e exclusão lógica
     DT_REGISTRO: Mapped[datetime] = mapped_column("dt_registro",DateTime(timezone=True),server_default=func.now())
     CO_USUARIO_REGISTRO: Mapped[int] = mapped_column("co_usuario_registro",BigInteger)

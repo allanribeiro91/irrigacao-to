@@ -3,6 +3,7 @@ import {
   CalendarDays,
   FileText,
   Globe2,
+  HardDrive,
   Info,
   Layers3,
   Link2,
@@ -19,10 +20,16 @@ import { getApiErrorMessage } from "../../../../api/client";
 import { CustomSwal } from "../../../../components/CustomSwal";
 
 import {
+  CATALOG_MAX_FILE_SIZE,
+  catalogToFileForm,
   catalogToForm,
+  formToCatalogFormData,
   formToCatalogPayload,
+  hasCatalogFileChanges,
+  initialCatalogFileForm,
   initialCatalogForm,
   validateCatalogForm,
+  type CatalogFileFormData,
   type CatalogFormData,
 } from "./form";
 import type { CatalogData } from "../type";
@@ -33,6 +40,7 @@ import CustomRow from "../../../../components/CustomRow";
 import CustomCol from "../../../../components/CustomCol";
 import CustomBox from "../../../../components/CustomBox";
 import "./index.css";
+import CustomInputFile from "../../../../components/CustomInputFile";
 
 type FieldName = keyof CatalogFormData;
 
@@ -53,6 +61,9 @@ export function EditCatalog({
 
   const [form, setForm] = useState<CatalogFormData>({ ...initialCatalogForm });
   const [dataRaw, setDataRaw] = useState<CatalogFormData | null>(null);
+  const [fileForm, setFileForm] = useState<CatalogFileFormData>({
+    ...initialCatalogFileForm,
+  });
   const [loading, setLoading] = useState(isEditing && !invalidId);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -77,8 +88,11 @@ export function EditCatalog({
         );
         if (!active) return;
         const currentForm = catalogToForm(result);
+        const currentFileForm = catalogToFileForm(result);
+
         setForm(currentForm);
         setDataRaw(currentForm);
+        setFileForm(currentFileForm);
       } catch (err) {
         if (active) {
           setError(
@@ -95,11 +109,41 @@ export function EditCatalog({
     };
   }, [catalogId, invalidId, isEditing]);
 
+  function handleChangeArquivo(arquivo: File | null) {
+    setFileForm((current) => ({
+      ...current,
+      arquivo,
+      removerArquivo: arquivo !== null ? false : current.removerArquivo,
+    }));
+  }
+
+  function handleRemoveArquivo() {
+    setFileForm((current) => ({
+      ...current,
+      arquivo: null,
+      removerArquivo: true,
+    }));
+  }
+
+  function handleRestoreArquivo() {
+    setFileForm((current) => ({
+      ...current,
+      arquivo: null,
+      removerArquivo: false,
+    }));
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
     if (saving || deleting || loading || invalidId) return;
 
+    // =======================================================
+    // VALIDAÇÃO
+    // =======================================================
+
     const validationError = validateCatalogForm(form);
+
     if (validationError) {
       setError(validationError);
       return;
@@ -107,36 +151,68 @@ export function EditCatalog({
 
     setSaving(true);
     setError(null);
+
     try {
-      const saved = await apiSave({
+      // =====================================================
+      // SALVAMENTO
+      // =====================================================
+
+      const saved = await apiSave<CatalogFormData, CatalogData>({
         path: API_PATHS.CATALOG.POST,
+
         pathUpdate: (id) => API_PATHS.CATALOG.PUT(Number(id)),
+
         id: catalogId,
+
         formMain: form,
         dataRaw,
-        updateMethod: "put", // Trocar para "put" se o FastAPI utilizar PUT.
-        preparePayload: (values) => ({ ...formToCatalogPayload(values) }),
+
+        updateMethod: "put",
+
+        // Preparação dos metadados
+        preparePayload: (values) => ({
+          ...formToCatalogPayload(values),
+        }),
+
+        // Preparação do corpo multipart/form-data
+        prepareBody: (payload, typeSave) =>
+          formToCatalogFormData(payload, fileForm, typeSave === "update"),
+
+        // Verificação de alterações no arquivo
+        hasExternalChanges: hasCatalogFileChanges(fileForm),
+
         camposObrigatorios: {
           NO_CONJUNTO_DADO: "Nome do conjunto de dados",
           DS_DESCRICAO: "Descrição",
           CO_TP_DADO: "Tipo de dado",
           NO_FONTE: "Fonte",
         },
+
+        // Sincronização com a resposta do backend
+        onSuccess: (registro, typeSave) => {
+          if (typeSave === "update") {
+            const currentForm = catalogToForm(registro);
+
+            setForm(currentForm);
+            setDataRaw(currentForm);
+
+            setFileForm(catalogToFileForm(registro));
+          } else {
+            setForm({ ...initialCatalogForm });
+            setDataRaw(null);
+
+            setFileForm({ ...initialCatalogFileForm });
+          }
+        },
       });
 
       if (!saved) return;
 
-      if (isEditing) {
-        // Mantém os dados atualizados no formulário de edição.
-        setDataRaw({ ...form });
-      } else {
-        // Limpa o formulário para permitir um novo cadastro.
-        setForm({ ...initialCatalogForm });
-        setDataRaw(null);
-      }
-
       // Atualiza a listagem do CatalogPage.
       await onSaved?.();
+
+      // Fecha o Offcanvas.
+      onClose?.();
     } catch (err) {
       setError(
         getApiErrorMessage(err, "Não foi possível concluir o salvamento."),
@@ -504,6 +580,55 @@ export function EditCatalog({
                 />
               </CustomCol>
             </CustomRow>
+          </CustomBox>
+
+          <CustomBox
+            icon={<HardDrive size={19} />}
+            title="Arquivo de dados"
+            description="Armazenamento do arquivo original do conjunto de dados."
+            keepMounted
+          >
+            <CustomRow>
+              <CustomCol>
+                <CustomInputFile
+                  name="arquivo"
+                  title="Arquivo"
+                  value={fileForm.arquivo}
+                  existingFile={
+                    fileForm.removerArquivo ? null : fileForm.arquivoExistente
+                  }
+                  onChange={handleChangeArquivo}
+                  onRemove={handleRemoveArquivo}
+                  maxSizeBytes={CATALOG_MAX_FILE_SIZE}
+                  disabled={busy}
+                  placeholder="Clique para selecionar o arquivo de dados"
+                  hint="O arquivo original será armazenado na camada RAW."
+                />
+              </CustomCol>
+            </CustomRow>
+
+            {fileForm.removerArquivo && (
+              <CustomRow>
+                <CustomCol>
+                  <div className="edit-catalog__file-warning">
+                    <div>
+                      A referência ao arquivo será removida ao salvar as
+                      alterações. O arquivo original será preservado no
+                      armazenamento.
+                    </div>
+
+                    <button
+                      type="button"
+                      className="edit-catalog__file-restore"
+                      onClick={handleRestoreArquivo}
+                      disabled={busy}
+                    >
+                      Desfazer remoção
+                    </button>
+                  </div>
+                </CustomCol>
+              </CustomRow>
+            )}
           </CustomBox>
         </fieldset>
 

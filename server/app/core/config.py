@@ -37,6 +37,13 @@ class Settings(BaseSettings):
     jwt_refresh_cookie_secure: bool = False
     jwt_refresh_cookie_samesite: Literal["lax", "strict", "none"] = "lax"
 
+    # Storage
+    s3_endpoint: str = "http://localhost:9000"
+    s3_access_key: str = ""
+    s3_secret_key: str = ""
+    s3_bucket: str = "raw"
+    s3_region: str = "us-east-1"
+
     @field_validator("db_schema")
     @classmethod
     def validate_schema(cls, value: str) -> str:

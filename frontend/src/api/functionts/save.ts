@@ -15,32 +15,24 @@ type CamposAjustar<T extends object> = {
 };
 
 type Payload = Record<string, unknown>;
-
+type RequestBody = Payload | FormData;
+type TypeSave = "create" | "update";
 type MetodoUpdate = "patch" | "put";
 
 export interface ApiSaveParams<TForm extends object, TResponse = unknown> {
   path: string;
   pathUpdate?: (id: RegistroId) => string;
-
   id?: RegistroId | null;
   formMain: TForm;
   dataRaw?: TForm | null;
-
   updateMethod?: MetodoUpdate;
-
   camposObrigatorios?: Partial<Record<keyof TForm, string>>;
-
   camposAjustar?: CamposAjustar<TForm>;
-
   camposOmitir?: Array<keyof TForm>;
-
   preparePayload?: (form: TForm) => Payload;
-
-  onSuccess?: (
-    registro: TResponse,
-    typeSave: "create" | "update",
-  ) => void | Promise<void>;
-
+  prepareBody?: (payload: Payload, typeSave: TypeSave) => RequestBody;
+  hasExternalChanges?: boolean;
+  onSuccess?: (registro: TResponse, typeSave: TypeSave) => void | Promise<void>;
   mostrarSucesso?: boolean;
   mostrarErro?: boolean;
   verificarAlteracoes?: boolean;
@@ -49,7 +41,6 @@ export interface ApiSaveParams<TForm extends object, TResponse = unknown> {
 // =========================================================
 // HELPERS
 // =========================================================
-
 function isEmpty(value: unknown): boolean {
   return (
     value === null ||
@@ -79,7 +70,7 @@ function ajustarCampos<T extends object>(
   form: T,
   campos?: CamposAjustar<T>,
 ): Payload {
-  const payload: Payload = { ...form };
+  const payload: Payload = { ...form } as Payload;
 
   if (!campos) return payload;
 
@@ -165,6 +156,9 @@ function houveAlteracao(original: Payload, atual: Payload): boolean {
 // =========================================================
 // SAVE
 // =========================================================
+// =========================================================
+// SAVE
+// =========================================================
 
 export async function apiSave<TForm extends object, TResponse = unknown>({
   path,
@@ -177,6 +171,8 @@ export async function apiSave<TForm extends object, TResponse = unknown>({
   camposAjustar,
   camposOmitir,
   preparePayload,
+  prepareBody,
+  hasExternalChanges = false,
   onSuccess,
   mostrarSucesso = true,
   mostrarErro = true,
@@ -184,7 +180,7 @@ export async function apiSave<TForm extends object, TResponse = unknown>({
 }: ApiSaveParams<TForm, TResponse>): Promise<boolean> {
   const isEditing = id !== undefined && id !== null && id !== "" && id !== 0;
 
-  const typeSave = isEditing ? "update" : "create";
+  const typeSave: TypeSave = isEditing ? "update" : "create";
 
   // =======================================================
   // VALIDAÇÃO
@@ -224,7 +220,12 @@ export async function apiSave<TForm extends object, TResponse = unknown>({
     // VERIFICAÇÃO DE ALTERAÇÕES
     // =====================================================
 
-    if (isEditing && verificarAlteracoes && dataRaw != null) {
+    if (
+      isEditing &&
+      verificarAlteracoes &&
+      dataRaw != null &&
+      !hasExternalChanges
+    ) {
       const original = prepararPayload(
         dataRaw,
         camposAjustar,
@@ -244,6 +245,22 @@ export async function apiSave<TForm extends object, TResponse = unknown>({
     }
 
     // =====================================================
+    // PREPARAÇÃO DO CORPO DA REQUISIÇÃO
+    // =====================================================
+
+    const body: RequestBody = prepareBody
+      ? prepareBody(payload, typeSave)
+      : payload;
+
+    console.log("Payload:", payload);
+    console.log("Body:", body);
+    console.log("É FormData?", body instanceof FormData);
+
+    if (body instanceof FormData) {
+      console.log("Conteúdo do FormData:", Array.from(body.entries()));
+    }
+
+    // =====================================================
     // REQUISIÇÃO HTTP
     // =====================================================
 
@@ -255,12 +272,12 @@ export async function apiSave<TForm extends object, TResponse = unknown>({
       const updatePath = pathUpdate(id);
 
       if (updateMethod === "put") {
-        registro = await apiPut<TResponse, Payload>(updatePath, payload);
+        registro = await apiPut<TResponse, RequestBody>(updatePath, body);
       } else {
-        registro = await apiPatch<TResponse, Payload>(updatePath, payload);
+        registro = await apiPatch<TResponse, RequestBody>(updatePath, body);
       }
     } else {
-      registro = await apiPost<TResponse, Payload>(path, payload);
+      registro = await apiPost<TResponse, RequestBody>(path, body);
     }
   } catch (error) {
     if (import.meta.env.DEV) {
