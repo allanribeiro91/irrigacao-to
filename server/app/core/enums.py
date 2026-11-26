@@ -39,3 +39,6 @@ class PeriodicidadeDado(IntEnum):
     DECENAL = 28
     EVENTUAL = 29
     NAO_INFORMADA = 30
+
+class TipoTratamentoDado(IntEnum):
+    CONVERSAO_FORMATO = 32

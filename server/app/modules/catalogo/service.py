@@ -15,6 +15,7 @@ from app.core.storage import get_storage_service
 
 from .model import CatalogoDado
 from .schema import CatalogoDadoCreate, CatalogoDadoUpdate
+from app.modules.catalogo_tratado.model import CatalogoDadoTratado
 
 
 logger = logging.getLogger(__name__)

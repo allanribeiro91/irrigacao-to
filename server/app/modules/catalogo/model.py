@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date, datetime
 
 from sqlalchemy import BigInteger, Date, DateTime, Integer, String, Text, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
 
@@ -56,3 +56,13 @@ class CatalogoDado(Base):
     CO_USUARIO_ATUALIZACAO: Mapped[int] = mapped_column("co_usuario_atualizacao",BigInteger)
     DS_OBSERVACOES: Mapped[str | None] = mapped_column("ds_observacoes",Text)
     ST_REGISTRO_ATIVO: Mapped[int] = mapped_column("st_registro_ativo",Integer,server_default="6")
+
+    # ========================================================
+    # RELACIONAMENTOS
+    # ========================================================
+
+    dados_tratados = relationship(
+        "CatalogoDadoTratado",
+        back_populates="catalogo_dado",
+        lazy="selectin",
+    )

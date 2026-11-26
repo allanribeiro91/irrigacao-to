@@ -1,0 +1,1475 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Perfil Municipal | Lagoa da Confusão — TO</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --color-primary: #0f33d5;
+        --color-primary-subtle: #edf0ff;
+        --bg: #f8fcfe;
+        --surface: #ffffff;
+        --raised: #f8fcfe;
+        --border: #e2e8f0;
+        --text: #22313e;
+        --muted: #526078;
+        --blue: #0f33d5;
+        --green: #337d17;
+        --yellow: #934e04;
+        --brown: #80502d;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          14px/1.5 system-ui,
+          Segoe UI,
+          sans-serif;
+      }
+      header.app {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 12px 24px;
+        gap: 12px;
+      }
+      button {
+        font: inherit;
+        cursor: pointer;
+        background: var(--raised);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 8px 12px;
+      }
+      button.primary {
+        background: #0f33d5;
+        color: white;
+        border-color: #0f33d5;
+      }
+      aside {
+        position: fixed;
+        top: 65px;
+        bottom: 0;
+        width: 235px;
+        background: var(--surface);
+        padding: 20px 12px;
+        overflow: auto;
+        border-right: 1px solid var(--border);
+      }
+      aside a {
+        display: block;
+        color: var(--muted);
+        text-decoration: none;
+        padding: 10px;
+        border-radius: 6px;
+      }
+      aside a.active,
+      aside a:hover {
+        background: #edf0ff;
+        color: var(--blue);
+      }
+      main {
+        margin-left: 235px;
+        padding: 28px;
+        max-width: 1250px;
+      }
+      .sheet {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 26px;
+        margin: 0 auto 24px;
+        scroll-margin-top: 85px;
+        max-width: 900px;
+        min-height: 650px;
+        --accent: var(--blue);
+      }
+      .sheet[data-color="green"] {
+        --accent: var(--green);
+      }
+      .sheet[data-color="brown"] {
+        --accent: var(--brown);
+      }
+      .sheet[data-color="yellow"] {
+        --accent: var(--yellow);
+      }
+      .eyebrow {
+        font-size: 11px;
+        letter-spacing: 1.6px;
+        text-transform: uppercase;
+        color: var(--muted);
+        font-weight: 700;
+      }
+      .heading {
+        border-top: 5px solid var(--accent);
+        padding-top: 14px;
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        align-items: start;
+      }
+      h1 {
+        font-size: 29px;
+        line-height: 1.15;
+        margin: 5px 0;
+      }
+      h2 {
+        font-size: 21px;
+        margin: 15px 0 3px;
+        color: var(--accent);
+      }
+      h3 {
+        font-size: 15px;
+        margin: 0 0 12px;
+      }
+      p {
+        margin: 6px 0 10px;
+      }
+      .muted,
+      .note,
+      small {
+        color: var(--muted);
+      }
+      .note {
+        font-size: 11px;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 9px;
+        margin: 18px 0;
+      }
+      .metric,
+      .panel {
+        border: 1px solid var(--border);
+        background: var(--raised);
+        border-radius: 8px;
+        padding: 13px;
+      }
+      .metric strong {
+        display: block;
+        font-size: clamp(17px, 2vw, 25px);
+        line-height: 1.3;
+        color: var(--accent);
+        margin: 6px 0;
+        overflow-wrap: anywhere;
+      }
+      .metric span {
+        display: block;
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .panel {
+        margin: 12px 0;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 8px 6px;
+        border-bottom: 1px solid var(--border);
+      }
+      th {
+        color: var(--muted);
+        font-size: 11px;
+      }
+      tr:last-child td {
+        border-bottom: 0;
+      }
+      .barrow {
+        display: grid;
+        grid-template-columns: minmax(85px, 1.2fr) 3fr minmax(70px, 1fr);
+        gap: 10px;
+        align-items: center;
+        margin: 8px 0;
+        font-size: 12px;
+      }
+      .barrow b {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .track {
+        height: 12px;
+        background: var(--surface);
+        border-radius: 3px;
+        overflow: hidden;
+      }
+      .track i {
+        display: block;
+        height: 100%;
+        background: var(--accent);
+        border-radius: 3px;
+      }
+      .pending {
+        border-left: 3px solid var(--yellow);
+        padding: 8px 12px;
+        margin: 13px 0;
+        background: var(--raised);
+        font-size: 12px;
+      }
+      .pending p {
+        margin: 3px 0;
+      }
+      .footer {
+        border-top: 1px solid var(--border);
+        margin-top: 18px;
+        padding-top: 10px;
+        color: var(--muted);
+        font-size: 10px;
+      }
+      .footer a {
+        color: inherit;
+        text-decoration: underline;
+      }
+      .page-num {
+        font-size: 13px;
+        color: var(--accent);
+        font-weight: 700;
+      }
+      .notice {
+        max-width: 900px;
+        margin: 0 auto 18px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .brand {
+        font-weight: 700;
+      }
+      .brand em {
+        font-style: normal;
+        color: var(--blue);
+      }
+      @media (max-width: 780px) {
+        aside {
+          position: static;
+          width: auto;
+          display: flex;
+          overflow: auto;
+          padding: 5px;
+        }
+        aside a {
+          white-space: nowrap;
+        }
+        main {
+          margin: 0;
+          padding: 12px;
+        }
+        .cards {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        header.app {
+          position: static;
+          flex-wrap: wrap;
+          padding: 12px;
+        }
+        .sheet {
+          padding: 15px;
+        }
+        table {
+          font-size: 11px;
+        }
+      }
+      @page {
+        size: A4 portrait;
+        margin: 12mm;
+      }
+      @media print {
+        body,
+        body.light {
+          --bg: #fff;
+          --surface: #fff;
+          --raised: #f4f7fa;
+          --border: #cbd5df;
+          --text: #22313e;
+          --muted: #485b6d;
+          --blue: #0f33d5;
+          --green: #337d17;
+          --yellow: #934e04;
+          --brown: #80502d;
+          background: white;
+          color: var(--text);
+          font-size: 11px;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+        header.app,
+        aside,
+        .notice {
+          display: none !important;
+        }
+        main {
+          margin: 0;
+          padding: 0;
+          max-width: none;
+        }
+        .sheet {
+          border: none;
+          border-radius: 0;
+          margin: 0;
+          padding: 0;
+          min-height: 0;
+          max-width: none;
+          break-after: page;
+          page-break-after: always;
+        }
+        .sheet:last-child {
+          break-after: auto;
+          page-break-after: auto;
+        }
+        .cards {
+          grid-template-columns: repeat(4, 1fr);
+          margin: 12px 0;
+        }
+        .metric strong {
+          font-size: 18px;
+        }
+        .metric,
+        .panel {
+          padding: 9px;
+          break-inside: avoid;
+        }
+        .panel {
+          margin: 8px 0;
+        }
+        h1 {
+          font-size: 25px;
+        }
+        h2 {
+          font-size: 18px;
+        }
+        h3 {
+          font-size: 13px;
+          margin-bottom: 7px;
+        }
+        th,
+        td {
+          padding: 5px;
+          font-size: 10px;
+        }
+        .barrow {
+          margin: 5px 0;
+          font-size: 10px;
+        }
+        .footer {
+          font-size: 9px;
+        }
+        .pending {
+          margin: 8px 0;
+          font-size: 10px;
+        }
+        .note {
+          font-size: 10px;
+        }
+      }
+      @media screen {
+        header.app {
+          background: #f8fcfe;
+          border-bottom: 1px solid #e2e8f0;
+        }
+        .brand {
+          color: #0f33d5;
+        }
+        aside {
+          top: 68px;
+          bottom: 10px;
+          left: 10px;
+          width: 215px;
+          border: 1px solid #0f33d5;
+          border-radius: 10px;
+          padding: 12px 9px;
+        }
+        aside a.active {
+          background: #0f33d5;
+          color: white;
+        }
+        aside a:hover:not(.active) {
+          background: #edf0ff;
+          color: #0f33d5;
+        }
+        .sheet {
+          border-color: #e2e8f0;
+          box-shadow: 0 2px 10px #0f33d509;
+        }
+        .heading {
+          border-top-color: #0f33d5;
+        }
+        h1 {
+          color: #0f33d5;
+        }
+        .metric,
+        .panel {
+          background: #fff;
+        }
+        .track {
+          background: #edf0ff;
+        }
+        button.primary:hover {
+          background: #0b27ae;
+        }
+        button:focus-visible,
+        aside a:focus-visible {
+          outline: 2px solid #0f33d5;
+          outline-offset: 2px;
+        }
+      }
+      @media screen and (max-width: 780px) {
+        aside {
+          width: auto;
+          border-radius: 0;
+          border-width: 0 0 1px;
+          position: static;
+        }
+      }
+      @media print {
+        .heading {
+          border-top-color: #0f33d5;
+        }
+        h1 {
+          color: #0f33d5;
+        }
+        .track {
+          background: #edf0ff;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="app">
+      <div class="brand">
+        <em>◈</em> Inteligência Territorial
+        <span class="muted">/ Produtos de dados</span>
+      </div>
+      <div>
+        <button class="primary" onclick="window.print()">Exportar PDF</button>
+      </div>
+    </header>
+    <aside>
+      <div class="eyebrow" style="padding: 8px">Índice</div>
+      <a href="#s1">01 · Socioeconômico</a><a href="#s2">02 · Geográfico</a
+      ><a href="#s3">03 · Climático</a><a href="#s4">04 · Fundiário</a
+      ><a href="#s5">05 · Agropecuário</a
+      ><a href="#s6">06 · Recursos hídricos</a><a href="#s7">07 · Irrigação</a
+      ><a href="#s8">08 · Infraestrutura</a><a href="#s9">09 · Meio ambiente</a>
+    </aside>
+    <main>
+      <div class="notice"><b>Protótipo</b></div>
+      <section class="sheet" id="s1" data-color="blue">
+        <div class="heading">
+          <div>
+            <div class="eyebrow">Polo de Irrigação do Tocantins</div>
+            <h1>Lagoa da Confusão <span class="muted">/ TO</span></h1>
+            <div class="muted">
+              IBGE 1711902 · Perfil municipal · Protótipo 0.3
+            </div>
+          </div>
+          <div class="page-num">01 / 09</div>
+        </div>
+        <h2>Socioeconômico</h2>
+        <div class="muted">População e desenvolvimento</div>
+        <div class="cards">
+          <div class="metric">
+            <small>População</small><strong>15.288</strong
+            ><span>Censo 2022</span>
+          </div>
+          <div class="metric">
+            <small>Estimativa</small><strong>16.629</strong
+            ><span>IBGE • 2025</span>
+          </div>
+          <div class="metric">
+            <small>Crescimento</small><strong>49,7%</strong
+            ><span>2010–2022</span>
+          </div>
+          <div class="metric">
+            <small>IDHM</small><strong>0,627</strong><span>2010 • médio</span>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Evolução populacional</h3>
+          <div class="bars">
+            <div class="barrow">
+              <span>2010</span>
+              <div class="track"><i style="width: 56.72%"></i></div>
+              <b>10.210,0 hab.</b>
+            </div>
+            <div class="barrow">
+              <span>2022</span>
+              <div class="track"><i style="width: 84.93%"></i></div>
+              <b>15.288,0 hab.</b>
+            </div>
+            <div class="barrow">
+              <span>2025¹</span>
+              <div class="track"><i style="width: 92.38%"></i></div>
+              <b>16.629,0 hab.</b>
+            </div>
+          </div>
+          <p class="note">¹ Estimativa, não contagem censitária.</p>
+        </div>
+        <div class="panel">
+          <h3>Indicadores de referência</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Indicador</th>
+                <th>Valor</th>
+                <th>Ano</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Densidade demográfica calculada</td>
+                <td>1,45 hab./km²</td>
+                <td>2022</td>
+              </tr>
+              <tr>
+                <td>População em 2010</td>
+                <td>10.210</td>
+                <td>2010</td>
+              </tr>
+              <tr>
+                <td>População em 2022</td>
+                <td>15.288</td>
+                <td>2022</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pending">
+          <b>Integração pendente</b>
+          <p>
+            PIB, valor adicionado setorial, emprego formal, renda e finanças
+            públicas.
+          </p>
+        </div>
+        <div class="footer">
+          <b>Fontes consultadas:</b>
+          <a
+            href="https://www.ibge.gov.br/cidades-e-estados/to/lagoa-da-confusao.html"
+            target="_blank"
+            rel="noopener"
+            >IBGE • Cidades e Estados</a
+          >
+          ·
+          <a
+            href="https://data-br.vercel.app/brasil/lagoa-da-confusao/"
+            target="_blank"
+            rel="noopener"
+            >Data BR • Censos IBGE</a
+          >
+          ·
+          <a
+            href="https://www.atlascidade.com.br/to/lagoa-da-confusao/"
+            target="_blank"
+            rel="noopener"
+            >Atlas Cidade • estimativa 2025</a
+          >
+          ·
+          <a
+            href="https://www.atlascidade.com.br/to/lagoa-da-confusao/idh/"
+            target="_blank"
+            rel="noopener"
+            >Atlas Cidade • IDHM</a
+          ><br />Consulta: 25/11/2026
+        </div>
+      </section>
+      <section class="sheet" id="s2" data-color="brown">
+        <div class="heading">
+          <div>
+            <div class="eyebrow">Polo de Irrigação do Tocantins</div>
+            <h1>Lagoa da Confusão <span class="muted">/ TO</span></h1>
+            <div class="muted">
+              IBGE 1711902 · Perfil municipal · Protótipo 0.3
+            </div>
+          </div>
+          <div class="page-num">02 / 09</div>
+        </div>
+        <h2>Geográfico</h2>
+        <div class="muted">Território, relevo e solos</div>
+        <div class="cards">
+          <div class="metric">
+            <small>Área territorial</small><strong>10.563,2</strong
+            ><span>km² • IBGE 2024</span>
+          </div>
+          <div class="metric">
+            <small>Área equivalente</small><strong>1,056 mi</strong
+            ><span>hectares • cálculo</span>
+          </div>
+          <div class="metric">
+            <small>Bioma</small><strong>Cerrado</strong
+            ><span>Predominante</span>
+          </div>
+          <div class="metric">
+            <small>Código IBGE</small><strong>1711902</strong
+            ><span>Tocantins</span>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Inserção territorial</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Dimensão</th>
+                <th>Caracterização</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Região</td>
+                <td>Norte</td>
+              </tr>
+              <tr>
+                <td>UF</td>
+                <td>Tocantins</td>
+              </tr>
+              <tr>
+                <td>Região imediata</td>
+                <td>Paraíso do Tocantins</td>
+              </tr>
+              <tr>
+                <td>Contexto geomorfológico</td>
+                <td>Planície do Araguaia–Javaés</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <h3>Classes de solo • participação territorial</h3>
+          <div class="bars">
+            <div class="barrow">
+              <span>Plintossolo Argilúvico</span>
+              <div class="track"><i style="width: 73.1%"></i></div>
+              <b>73,1%</b>
+            </div>
+            <div class="barrow">
+              <span>Gleissolo Háplico</span>
+              <div class="track"><i style="width: 12.4%"></i></div>
+              <b>12,4%</b>
+            </div>
+            <div class="barrow">
+              <span>Plintossolo Háplico</span>
+              <div class="track"><i style="width: 7.6%"></i></div>
+              <b>7,6%</b>
+            </div>
+            <div class="barrow">
+              <span>Plintossolo Pétrico</span>
+              <div class="track"><i style="width: 5.1%"></i></div>
+              <b>5,1%</b>
+            </div>
+          </div>
+          <p class="note">
+            Classes selecionadas; percentuais de fonte secundária, sem data
+            cartográfica explicitada.
+          </p>
+        </div>
+        <div class="pending">
+          <b>Integração pendente</b>
+          <p>
+            Malha municipal, mapas de altitude e declividade e cruzamento
+            pedológico oficial.
+          </p>
+        </div>
+        <div class="footer">
+          <b>Fontes consultadas:</b>
+          <a
+            href="https://www.ibge.gov.br/cidades-e-estados/to/lagoa-da-confusao.html"
+            target="_blank"
+            rel="noopener"
+            >IBGE • Cidades e Estados</a
+          >
+          ·
+          <a
+            href="https://ilovegis.com.br/municipios/to/lagoa-da-confusao"
+            target="_blank"
+            rel="noopener"
+            >iLoveGIS • cruzamentos territoriais</a
+          >
+          ·
+          <a
+            href="https://calculadorarural.com.br/agro/to/lagoa-da-confusao"
+            target="_blank"
+            rel="noopener"
+            >Calculadora Rural • Censo Agro 2017 / IBGE</a
+          >
+          ·
+          <a
+            href="https://www.painelsaneamento.org.br/localidade/evolucao?L%5Bi%5D=POP_URB&id=171190"
+            target="_blank"
+            rel="noopener"
+            >Painel Saneamento • área IBGE 2024</a
+          >
+          ·
+          <a
+            href="https://repositorio.uft.edu.br/handle/11612/260"
+            target="_blank"
+            rel="noopener"
+            >UFT • caracterização regional</a
+          ><br />Consulta: 25/11/2026
+        </div>
+      </section>
+      <section class="sheet" id="s3" data-color="yellow">
+        <div class="heading">
+          <div>
+            <div class="eyebrow">Polo de Irrigação do Tocantins</div>
+            <h1>Lagoa da Confusão <span class="muted">/ TO</span></h1>
+            <div class="muted">
+              IBGE 1711902 · Perfil municipal · Protótipo 0.3
+            </div>
+          </div>
+          <div class="page-num">03 / 09</div>
+        </div>
+        <h2>Climático</h2>
+        <div class="muted">Sazonalidade e condições meteorológicas</div>
+        <div class="cards">
+          <div class="metric">
+            <small>Regime</small><strong>Sazonal</strong
+            ><span>Verão chuvoso / inverno seco</span>
+          </div>
+          <div class="metric">
+            <small>Precipitação</small><strong>—</strong
+            ><span>mm/ano • pendente</span>
+          </div>
+          <div class="metric">
+            <small>Temperatura</small><strong>—</strong
+            ><span>°C • pendente</span>
+          </div>
+          <div class="metric">
+            <small>Déficit hídrico</small><strong>—</strong
+            ><span>mm • pendente</span>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Caracterização preliminar</h3>
+          <p>
+            Contexto tropical com alternância de períodos úmidos e secos. A
+            sazonalidade deve ser quantificada para apoiar o planejamento da
+            irrigação.
+          </p>
+        </div>
+        <div class="panel">
+          <h3>Indicadores a integrar</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Indicador</th>
+                <th>Base proposta</th>
+                <th>Método</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Precipitação mensal</td>
+                <td>CHIRPS / INMET</td>
+                <td>Média territorial 1991–2020</td>
+              </tr>
+              <tr>
+                <td>Temperatura mensal</td>
+                <td>ERA5-Land / INMET</td>
+                <td>Média territorial</td>
+              </tr>
+              <tr>
+                <td>Evapotranspiração</td>
+                <td>ERA5-Land / INMET</td>
+                <td>ET₀ calculada</td>
+              </tr>
+              <tr>
+                <td>Balanço hídrico</td>
+                <td>Clima + solo</td>
+                <td>Método e CAD documentados</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pending">
+          <b>Integração pendente</b>
+          <p>Séries climatológicas e gráficos mensais.</p>
+        </div>
+        <div class="footer">
+          <b>Fontes consultadas:</b>
+          <a
+            href="https://repositorio.uft.edu.br/handle/11612/260"
+            target="_blank"
+            rel="noopener"
+            >UFT • contexto regional</a
+          ><br />Consulta: 25/11/2026
+        </div>
+      </section>
+      <section class="sheet" id="s4" data-color="brown">
+        <div class="heading">
+          <div>
+            <div class="eyebrow">Polo de Irrigação do Tocantins</div>
+            <h1>Lagoa da Confusão <span class="muted">/ TO</span></h1>
+            <div class="muted">
+              IBGE 1711902 · Perfil municipal · Protótipo 0.3
+            </div>
+          </div>
+          <div class="page-num">04 / 09</div>
+        </div>
+        <h2>Fundiário</h2>
+        <div class="muted">Estrutura agrária e territórios especiais</div>
+        <div class="cards">
+          <div class="metric">
+            <small>Estabelecimentos</small><strong>490</strong
+            ><span>Censo Agro 2017</span>
+          </div>
+          <div class="metric">
+            <small>Agricultura familiar</small><strong>69,4%</strong
+            ><span>dos estabelecimentos • 2017</span>
+          </div>
+          <div class="metric">
+            <small>Parque Indígena</small><strong>471,3 mil</strong
+            ><span>ha dentro do município • ISA</span>
+          </div>
+          <div class="metric">
+            <small>Participação da TI</small><strong>44,62%</strong
+            ><span>Parque Indígena Araguaia</span>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Agricultura familiar • comparação</h3>
+          <div class="bars">
+            <div class="barrow">
+              <span>Município</span>
+              <div class="track"><i style="width: 69.4%"></i></div>
+              <b>69,4%</b>
+            </div>
+            <div class="barrow">
+              <span>Tocantins</span>
+              <div class="track"><i style="width: 70.5%"></i></div>
+              <b>70,5%</b>
+            </div>
+            <div class="barrow">
+              <span>Brasil</span>
+              <div class="track"><i style="width: 76.8%"></i></div>
+              <b>76,8%</b>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Territórios indígenas</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Território</th>
+                <th>Situação documentada</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Parque do Araguaia</td>
+                <td>Homologação em 1998</td>
+              </tr>
+              <tr>
+                <td>Inãwébohona</td>
+                <td>Homologação em 2006</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="note">
+            A lista não é exaustiva. Áreas de diferentes categorias podem se
+            sobrepor.
+          </p>
+        </div>
+        <div class="pending">
+          <b>Integração pendente</b>
+          <p>
+            Distribuição por tamanho, CAR, SIGEF, assentamentos e demais
+            territórios; calcular áreas sem dupla contagem.
+          </p>
+        </div>
+        <div class="footer">
+          <b>Fontes consultadas:</b>
+          <a
+            href="https://calculadorarural.com.br/agro/to/lagoa-da-confusao"
+            target="_blank"
+            rel="noopener"
+            >Calculadora Rural • Censo Agro 2017 / IBGE</a
+          >
+          ·
+          <a
+            href="https://terrasindigenas.org/pt-br/terras-indigenas/3592"
+            target="_blank"
+            rel="noopener"
+            >ISA • Terras Indígenas</a
+          >
+          ·
+          <a
+            href="https://www2.camara.leg.br/legin/fed/decret_sn/1998/decreto-47774-14-abril-1998-594101-publicacaooriginal-118433-pe.html"
+            target="_blank"
+            rel="noopener"
+            >Decreto de homologação • Parque do Araguaia</a
+          >
+          ·
+          <a
+            href="https://www2.camara.leg.br/legin/fed/decret_sn/2006/decreto-36028-18-abril-2006-541827-publicacaooriginal-48028-pe.html"
+            target="_blank"
+            rel="noopener"
+            >Decreto • Inãwébohona</a
+          ><br />Consulta: 25/11/2026
+        </div>
+      </section>
+      <section class="sheet" id="s5" data-color="green">
+        <div class="heading">
+          <div>
+            <div class="eyebrow">Polo de Irrigação do Tocantins</div>
+            <h1>Lagoa da Confusão <span class="muted">/ TO</span></h1>
+            <div class="muted">
+              IBGE 1711902 · Perfil municipal · Protótipo 0.3
+            </div>
+          </div>
+          <div class="page-num">05 / 09</div>
+        </div>
+        <h2>Agropecuário</h2>
+        <div class="muted">Produção, produtividade e tecnologia</div>
+        <div class="cards">
+          <div class="metric">
+            <small>Arroz</small><strong>349,3 mil</strong><span>t • 2025</span>
+          </div>
+          <div class="metric">
+            <small>Soja</small><strong>28,9 mil</strong><span>t • 2025</span>
+          </div>
+          <div class="metric">
+            <small>Bovinos</small><strong>131.928</strong
+            ><span>cabeças • 2025</span>
+          </div>
+          <div class="metric">
+            <small>Arroz • valor</small><strong>R$ 436,7 mi</strong
+            ><span>PAM 2025</span>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Principais lavouras • 2025</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Cultura</th>
+                <th>Área colhida (ha)</th>
+                <th>Produção (t)</th>
+                <th>kg/ha</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Arroz</td>
+                <td>59.600</td>
+                <td>349.326</td>
+                <td>5.861</td>
+              </tr>
+              <tr>
+                <td>Soja</td>
+                <td>9.342</td>
+                <td>28.857</td>
+                <td>3.089</td>
+              </tr>
+              <tr>
+                <td>Feijão</td>
+                <td>23.000</td>
+                <td>27.060</td>
+                <td>1.177</td>
+              </tr>
+              <tr>
+                <td>Milho</td>
+                <td>3.850</td>
+                <td>18.300</td>
+                <td>4.753</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <h3>Produção de arroz • mil toneladas</h3>
+          <div class="bars">
+            <div class="barrow">
+              <span>2020</span>
+              <div class="track"><i style="width: 69.39%"></i></div>
+              <b>319,2</b>
+            </div>
+            <div class="barrow">
+              <span>2021</span>
+              <div class="track"><i style="width: 65.69%"></i></div>
+              <b>302,2</b>
+            </div>
+            <div class="barrow">
+              <span>2022</span>
+              <div class="track"><i style="width: 49.89%"></i></div>
+              <b>229,5</b>
+            </div>
+            <div class="barrow">
+              <span>2023</span>
+              <div class="track"><i style="width: 63.4%"></i></div>
+              <b>291,6</b>
+            </div>
+            <div class="barrow">
+              <span>2024</span>
+              <div class="track"><i style="width: 94.62%"></i></div>
+              <b>435,2</b>
+            </div>
+            <div class="barrow">
+              <span>2025</span>
+              <div class="track"><i style="width: 75.94%"></i></div>
+              <b>349,3</b>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Tecnologia e assistência • Censo 2017</h3>
+          <div class="bars">
+            <div class="barrow">
+              <span>Com trator</span>
+              <div class="track"><i style="width: 26.9%"></i></div>
+              <b>26,9%</b>
+            </div>
+            <div class="barrow">
+              <span>Orientação técnica</span>
+              <div class="track"><i style="width: 18%"></i></div>
+              <b>18,0%</b>
+            </div>
+            <div class="barrow">
+              <span>Com irrigação</span>
+              <div class="track"><i style="width: 10.4%"></i></div>
+              <b>10,4%</b>
+            </div>
+          </div>
+        </div>
+        <div class="footer">
+          <b>Fontes consultadas:</b>
+          <a
+            href="https://outrasvias.com.br/arroz/to/lagoa-da-confusao/"
+            target="_blank"
+            rel="noopener"
+            >Outras Vias • PAM / arroz</a
+          >
+          ·
+          <a
+            href="https://outrasvias.com.br/soja/to/lagoa-da-confusao/"
+            target="_blank"
+            rel="noopener"
+            >Outras Vias • PAM / soja</a
+          >
+          ·
+          <a
+            href="https://www.pili.ind.br/pt-BR/armazenagem/to/lagoa-da-confusao"
+            target="_blank"
+            rel="noopener"
+            >Pili • PAM e SICARM</a
+          >
+          ·
+          <a
+            href="https://calculadorarural.com.br/agro/to/lagoa-da-confusao"
+            target="_blank"
+            rel="noopener"
+            >Calculadora Rural • Censo Agro 2017 / IBGE</a
+          ><br />Consulta: 25/11/2026
+        </div>
+      </section>
+      <section class="sheet" id="s6" data-color="blue">
+        <div class="heading">
+          <div>
+            <div class="eyebrow">Polo de Irrigação do Tocantins</div>
+            <h1>Lagoa da Confusão <span class="muted">/ TO</span></h1>
+            <div class="muted">
+              IBGE 1711902 · Perfil municipal · Protótipo 0.3
+            </div>
+          </div>
+          <div class="page-num">06 / 09</div>
+        </div>
+        <h2>Recursos hídricos</h2>
+        <div class="muted">Hidrografia, disponibilidade e usos</div>
+        <div class="cards">
+          <div class="metric">
+            <small>Região</small><strong>Tocantins–Araguaia</strong
+            ><span>Região hidrográfica</span>
+          </div>
+          <div class="metric">
+            <small>Sub-bacia</small><strong>Araguaia</strong><span>SNIRH</span>
+          </div>
+          <div class="metric">
+            <small>Abastecimento</small><strong>Subterrâneo</strong
+            ><span>InfoSanBas</span>
+          </div>
+          <div class="metric">
+            <small>Vazão outorgada</small><strong>—</strong
+            ><span>m³/s • pendente</span>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Rede hidrográfica • referências</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Elemento</th>
+                <th>Caracterização</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Rio Javaés</td>
+                <td>Curso d’água regional</td>
+              </tr>
+              <tr>
+                <td>Rio Urubu</td>
+                <td>Curso d’água municipal</td>
+              </tr>
+              <tr>
+                <td>Córrego Cabeceira Jaburu</td>
+                <td>Curso d’água municipal</td>
+              </tr>
+              <tr>
+                <td>Rio Formoso</td>
+                <td>Sistema hidrográfico regional</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <h3>Diagnóstico a desenvolver</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Grupo</th>
+                <th>Indicadores</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Disponibilidade</td>
+                <td>Q90, Q95 e vazão média</td>
+              </tr>
+              <tr>
+                <td>Demanda</td>
+                <td>Retirada e consumo por finalidade</td>
+              </tr>
+              <tr>
+                <td>Outorgas</td>
+                <td>Vigência, vazão e localização</td>
+              </tr>
+              <tr>
+                <td>Águas subterrâneas</td>
+                <td>Poços, aquíferos e vazão</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pending">
+          <b>Integração pendente</b>
+          <p>
+            Integração ANA, Naturatins e SIAGAS. Avaliar disponibilidade por
+            unidade hidrográfica, não por simples soma municipal.
+          </p>
+        </div>
+        <div class="footer">
+          <b>Fontes consultadas:</b>
+          <a
+            href="https://infosanbas.org.br/municipio/lagoa-da-confusao-to/"
+            target="_blank"
+            rel="noopener"
+            >InfoSanBas / UFMG • SNIRH</a
+          >
+          ·
+          <a
+            href="https://repositorio.uft.edu.br/handle/11612/260"
+            target="_blank"
+            rel="noopener"
+            >UFT • sistema Formoso–Javaés</a
+          ><br />Consulta: 25/11/2026
+        </div>
+      </section>
+      <section class="sheet" id="s7" data-color="blue">
+        <div class="heading">
+          <div>
+            <div class="eyebrow">Polo de Irrigação do Tocantins</div>
+            <h1>Lagoa da Confusão <span class="muted">/ TO</span></h1>
+            <div class="muted">
+              IBGE 1711902 · Perfil municipal · Protótipo 0.3
+            </div>
+          </div>
+          <div class="page-num">07 / 09</div>
+        </div>
+        <h2>Irrigação</h2>
+        <div class="muted">Agricultura irrigada e sistemas produtivos</div>
+        <div class="cards">
+          <div class="metric">
+            <small>Estab. com irrigação</small><strong>10,4%</strong
+            ><span>Censo Agro 2017</span>
+          </div>
+          <div class="metric">
+            <small>Área irrigada total</small><strong>—</strong
+            ><span>ha • pendente</span>
+          </div>
+          <div class="metric">
+            <small>Área colhida de arroz</small><strong>59.600</strong
+            ><span>ha • PAM 2025</span>
+          </div>
+          <div class="metric">
+            <small>Demanda de água</small><strong>—</strong
+            ><span>m³/s • pendente</span>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Estabelecimentos com irrigação</h3>
+          <div class="bars">
+            <div class="barrow">
+              <span>Município</span>
+              <div class="track"><i style="width: 69.33%"></i></div>
+              <b>10,4%</b>
+            </div>
+            <div class="barrow">
+              <span>Tocantins</span>
+              <div class="track"><i style="width: 24%"></i></div>
+              <b>3,6%</b>
+            </div>
+            <div class="barrow">
+              <span>Brasil</span>
+              <div class="track"><i style="width: 66%"></i></div>
+              <b>9,9%</b>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Contexto produtivo</h3>
+          <p>
+            A ANA identifica Lagoa da Confusão entre os municípios com maior
+            área plantada de arroz irrigado no país. O diagnóstico local deve
+            distinguir os métodos de irrigação, em especial os sistemas de
+            várzea.
+          </p>
+          <p class="note">
+            Área colhida de arroz não equivale à área física irrigada; pode
+            incluir usos sucessivos e diferentes sistemas de cultivo.
+          </p>
+        </div>
+        <div class="pending">
+          <b>Integração pendente</b>
+          <p>
+            Polígonos irrigados, área por método (inundação, subirrigação e
+            pivôs), demanda mensal e potencial de expansão.
+          </p>
+        </div>
+        <div class="footer">
+          <b>Fontes consultadas:</b>
+          <a
+            href="https://conjuntura2025.ana.gov.br/usos-da-agua.html"
+            target="_blank"
+            rel="noopener"
+            >ANA • Conjuntura 2025</a
+          >
+          ·
+          <a
+            href="https://calculadorarural.com.br/agro/to/lagoa-da-confusao"
+            target="_blank"
+            rel="noopener"
+            >Calculadora Rural • Censo Agro 2017 / IBGE</a
+          >
+          ·
+          <a
+            href="https://outrasvias.com.br/arroz/to/lagoa-da-confusao/"
+            target="_blank"
+            rel="noopener"
+            >Outras Vias • PAM / arroz</a
+          ><br />Consulta: 25/11/2026
+        </div>
+      </section>
+      <section class="sheet" id="s8" data-color="yellow">
+        <div class="heading">
+          <div>
+            <div class="eyebrow">Polo de Irrigação do Tocantins</div>
+            <h1>Lagoa da Confusão <span class="muted">/ TO</span></h1>
+            <div class="muted">
+              IBGE 1711902 · Perfil municipal · Protótipo 0.3
+            </div>
+          </div>
+          <div class="page-num">08 / 09</div>
+        </div>
+        <h2>Infraestrutura</h2>
+        <div class="muted">Logística, armazenagem e serviços</div>
+        <div class="cards">
+          <div class="metric">
+            <small>Armazéns</small><strong>30</strong
+            ><span>SICARM • set/2026</span>
+          </div>
+          <div class="metric">
+            <small>Capacidade estática</small><strong>375.255</strong
+            ><span>toneladas • set/2026</span>
+          </div>
+          <div class="metric">
+            <small>Produção de grãos</small><strong>423.543</strong
+            ><span>t • quatro culturas, 2025</span>
+          </div>
+          <div class="metric">
+            <small>Relação capacidade / produção</small><strong>88,6%</strong
+            ><span>Indicador calculado</span>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Capacidade e produção • mil toneladas</h3>
+          <div class="bars">
+            <div class="barrow">
+              <span>Capacidade estática</span>
+              <div class="track"><i style="width: 83.39%"></i></div>
+              <b>375,3</b>
+            </div>
+            <div class="barrow">
+              <span>Produção anual</span>
+              <div class="track"><i style="width: 94.12%"></i></div>
+              <b>423,5</b>
+            </div>
+          </div>
+          <p class="note">
+            A relação não mede déficit efetivo: depende de rotatividade,
+            calendário de colheita e fluxos regionais.
+          </p>
+        </div>
+        <div class="panel">
+          <h3>Estrutura cadastrada</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Tipo</th>
+                <th>Unidades</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>A granel</td>
+                <td>20</td>
+              </tr>
+              <tr>
+                <td>Convencionais</td>
+                <td>10</td>
+              </tr>
+              <tr>
+                <td>Total</td>
+                <td>30</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pending">
+          <b>Integração pendente</b>
+          <p>
+            Malha rodoviária, energia, telecomunicações, agroindústrias e
+            saneamento.
+          </p>
+        </div>
+        <div class="footer">
+          <b>Fontes consultadas:</b>
+          <a
+            href="https://www.pili.ind.br/pt-BR/armazenagem/to/lagoa-da-confusao"
+            target="_blank"
+            rel="noopener"
+            >Pili • PAM e SICARM</a
+          ><br />Consulta: 25/11/2026
+        </div>
+      </section>
+      <section class="sheet" id="s9" data-color="green">
+        <div class="heading">
+          <div>
+            <div class="eyebrow">Polo de Irrigação do Tocantins</div>
+            <h1>Lagoa da Confusão <span class="muted">/ TO</span></h1>
+            <div class="muted">
+              IBGE 1711902 · Perfil municipal · Protótipo 0.3
+            </div>
+          </div>
+          <div class="page-num">09 / 09</div>
+        </div>
+        <h2>Meio ambiente</h2>
+        <div class="muted">Cobertura da terra e conservação</div>
+        <div class="cards">
+          <div class="metric">
+            <small>Vegetação natural</small><strong>≈ 83%</strong
+            ><span>MapBiomas 2025 • fonte secundária</span>
+          </div>
+          <div class="metric">
+            <small>Agropecuária</small><strong>≈ 15%</strong
+            ><span>MapBiomas 2025 • fonte secundária</span>
+          </div>
+          <div class="metric">
+            <small>Lavouras</small><strong>≈ 6%</strong
+            ><span>subconjunto da agropecuária</span>
+          </div>
+          <div class="metric">
+            <small>Bioma</small><strong>Cerrado</strong
+            ><span>Predominante</span>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Uso e cobertura • 2025</h3>
+          <div class="bars">
+            <div class="barrow">
+              <span>Vegetação natural</span>
+              <div class="track"><i style="width: 83%"></i></div>
+              <b>83,0%</b>
+            </div>
+            <div class="barrow">
+              <span>Agropecuária</span>
+              <div class="track"><i style="width: 15%"></i></div>
+              <b>15,0%</b>
+            </div>
+          </div>
+          <p class="note">
+            Valores arredondados; demais classes não representadas. Lavouras
+            integram a classe agropecuária.
+          </p>
+        </div>
+        <div class="panel">
+          <h3>Conservação</h3>
+          <p>
+            O município possui interseção com o Parque Nacional do Araguaia. A
+            leitura ambiental deve considerar sobreposições com terras indígenas
+            e demais áreas protegidas.
+          </p>
+        </div>
+        <div class="pending">
+          <b>Integração pendente</b>
+          <p>
+            Série histórica MapBiomas, desmatamento, queimadas, APP e reserva
+            legal declaradas, unidades de conservação com geometrias oficiais.
+          </p>
+        </div>
+        <div class="footer">
+          <b>Fontes consultadas:</b>
+          <a
+            href="https://outrasvias.com.br/arroz/to/lagoa-da-confusao/"
+            target="_blank"
+            rel="noopener"
+            >Outras Vias • PAM / arroz</a
+          >
+          ·
+          <a
+            href="https://ilovegis.com.br/municipios/to/lagoa-da-confusao"
+            target="_blank"
+            rel="noopener"
+            >iLoveGIS • cruzamentos territoriais</a
+          ><br />Consulta: 25/11/2026
+        </div>
+      </section>
+    </main>
+    <script>
+      const links = [...document.querySelectorAll("aside a")];
+      const obs = new IntersectionObserver(
+        (entries) => {
+          for (const e of entries)
+            if (e.isIntersecting)
+              links.forEach((a) =>
+                a.classList.toggle("active", a.hash === "#" + e.target.id),
+              );
+        },
+        { rootMargin: "-15% 0px -60% 0px" },
+      );
+      document.querySelectorAll(".sheet").forEach((s) => obs.observe(s));
+    </script>
+  </body>
+</html>

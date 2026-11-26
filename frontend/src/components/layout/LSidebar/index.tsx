@@ -1,10 +1,10 @@
 import { CENTRAL_PATHS } from "../../../config/paths";
 
 import {
-  ChartNoAxesCombined,
+  // ChartNoAxesCombined,
   Database,
   FileText,
-  LayoutDashboard,
+  // LayoutDashboard,
   Layers3,
   Map,
 } from "lucide-react";
@@ -27,24 +27,24 @@ const navigationItems = [
     icon: Map,
   },
   {
-    label: "Painéis",
-    path: CENTRAL_PATHS.PAINEIS.path,
-    icon: LayoutDashboard,
+    label: "Relatórios",
+    path: CENTRAL_PATHS.RELATORIOS.path,
+    icon: FileText,
   },
-  {
-    label: "Indicadores",
-    path: CENTRAL_PATHS.INDICADORES.path,
-    icon: ChartNoAxesCombined,
-  },
+  // {
+  //   label: "Painéis",
+  //   path: CENTRAL_PATHS.PAINEIS.path,
+  //   icon: LayoutDashboard,
+  // },
+  // {
+  //   label: "Indicadores",
+  //   path: CENTRAL_PATHS.INDICADORES.path,
+  //   icon: ChartNoAxesCombined,
+  // },
   {
     label: "Catálogo",
     path: CENTRAL_PATHS.CATALOGO.path,
     icon: Database,
-  },
-  {
-    label: "Relatórios",
-    path: CENTRAL_PATHS.RELATORIOS.path,
-    icon: FileText,
   },
 ];
 

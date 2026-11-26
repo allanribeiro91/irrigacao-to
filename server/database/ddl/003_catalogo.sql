@@ -104,6 +104,6 @@ COMMENT ON COLUMN TB_CATALOGO_DADO.DT_REGISTRO IS 'Instante de criação do cada
 COMMENT ON COLUMN TB_CATALOGO_DADO.CO_USUARIO_REGISTRO IS 'Usuário autenticado responsável pela inclusão. Preenchido e protegido contra alterações pelo backend.';
 COMMENT ON COLUMN TB_CATALOGO_DADO.DT_ATUALIZACAO IS 'Instante da última alteração do cadastro. Preenchido por padrão na inclusão e atualizado pelo backend em cada alteração.';
 COMMENT ON COLUMN TB_CATALOGO_DADO.CO_USUARIO_ATUALIZACAO IS 'Usuário autenticado responsável pela última alteração. Preenchido pelo backend na inclusão, atualização e inativação.';
-COMMENT ON COLUMN TB_CATALOGO_DADO.ST_REGISTRO_ATIVO IS 'TRUE: registro ativo; FALSE: inativação lógica. Não representa qualidade, publicação ou permissões de acesso.';
+COMMENT ON COLUMN SCPORTALDADOS.TB_CATALOGO_DADO.ST_REGISTRO_ATIVO IS 'Situação do registro conforme o domínio Status Ativo, Inativo e Bloqueado.';
 
 COMMIT;
