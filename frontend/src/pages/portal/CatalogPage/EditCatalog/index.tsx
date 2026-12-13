@@ -14,7 +14,7 @@ import {
 
 import { apiGet } from "../../../../api/requests/get";
 import { apiDeleteRequest } from "../../../../api/requests/delete";
-import { apiSave } from "../../../../api/functionts/save";
+import { apiSave } from "../../../../api/functions/save";
 import API_PATHS from "../../../../api/paths";
 import { getApiErrorMessage } from "../../../../api/client";
 import { CustomSwal } from "../../../../components/CustomSwal";

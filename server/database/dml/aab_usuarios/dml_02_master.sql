@@ -21,7 +21,7 @@ VALUES
         'Master Blaster',
         'akosr91@gmail.com',
         NULL,
-        '$argon2id$v=19$m=65536,t=3,p=4$1OPsrU99zpO+eMsr1ZiUXg$jhErT7WF8CQjbZy8IdX9R2pxgBtUq1xxY/OumRPhNP4',
+        '$argon2id$v=19$m=65536,t=3,p=4$Mn7ZoPAcJRPTrnKOEDxA4Q$VJzTFqK41XFLgAT/JtBD+LQngoDaMD/LYOsSFiwmoq4',
         6, /* Ativo */
         4  /* Master */
     ),
@@ -32,7 +32,7 @@ VALUES
         'Allan Ribeiro',
         'allan.ribeiro@embrapii.org.br',
         NULL,
-        '$argon2id$v=19$m=65536,t=3,p=4$1OPsrU99zpO+eMsr1ZiUXg$jhErT7WF8CQjbZy8IdX9R2pxgBtUq1xxY/OumRPhNP4',
+        '$argon2id$v=19$m=65536,t=3,p=4$Mn7ZoPAcJRPTrnKOEDxA4Q$VJzTFqK41XFLgAT/JtBD+LQngoDaMD/LYOsSFiwmoq4',
         6, /* Ativo */
         4  /* Master */
     );
