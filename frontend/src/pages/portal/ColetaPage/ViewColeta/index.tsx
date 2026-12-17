@@ -10,6 +10,7 @@ import {
 } from "../../../../config/dominios";
 
 import { EstruturaFormulario, MiniaturaAnexo } from "../EstruturaFormulario";
+import { MapaPontos, type PontoMapa } from "../MonitoramentoApp/MapaPontos";
 import type { ColetaDetalheData } from "../type";
 import { formatCoordenadas } from "../utils";
 import { formatDateTime } from "../../../../utils/formatDate";
@@ -85,6 +86,121 @@ export function MetadataSection({
         {children}
       </div>
     </section>
+  );
+}
+
+// =========================================================
+// MAPA DA COLETA
+// =========================================================
+
+const COR_COLETA = "#0f33d5";
+const COR_RESPOSTA = "#d83b01";
+
+interface PontoColeta extends PontoMapa {
+  detalhe: string;
+}
+
+function lerPonto(valor: unknown): { lat: number; lon: number; precisao?: number } | null {
+  if (!valor || typeof valor !== "object") return null;
+  const v = valor as Record<string, unknown>;
+  const lat = Number(v.latitude);
+  const lon = Number(v.longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  const precisao = Number(v.precisao_m);
+  return { lat, lon, precisao: Number.isFinite(precisao) ? precisao : undefined };
+}
+
+/** Ponto da coleta + cada resposta do tipo GPS, sem repetir o mesmo lugar. */
+function pontosDaColeta(coleta: ColetaDetalheData): PontoColeta[] {
+  const pontos: PontoColeta[] = [];
+  const mesmoLugar = (lat: number, lon: number) =>
+    pontos.some(
+      (p) => Math.abs(p.latitude - lat) < 1e-6 && Math.abs(p.longitude - lon) < 1e-6,
+    );
+
+  for (const secao of coleta.DS_ESTRUTURA?.secoes ?? []) {
+    for (const pergunta of secao.perguntas) {
+      if (pergunta.tipo !== "GPS") continue;
+      const ponto = lerPonto(coleta.DS_RESPOSTAS?.[pergunta.codigo]);
+      if (!ponto || mesmoLugar(ponto.lat, ponto.lon)) continue;
+      pontos.push({
+        id: pontos.length + 1,
+        latitude: ponto.lat,
+        longitude: ponto.lon,
+        ativo: true,
+        cor: COR_RESPOSTA,
+        rotulo: pergunta.rotulo,
+        detalhe: formatCoordenadas(ponto.lat, ponto.lon, ponto.precisao) ?? "",
+      });
+    }
+  }
+
+  if (
+    coleta.NU_LATITUDE !== null &&
+    coleta.NU_LONGITUDE !== null &&
+    !mesmoLugar(coleta.NU_LATITUDE, coleta.NU_LONGITUDE)
+  ) {
+    pontos.unshift({
+      id: 0,
+      latitude: coleta.NU_LATITUDE,
+      longitude: coleta.NU_LONGITUDE,
+      ativo: true,
+      cor: COR_COLETA,
+      rotulo: "Local da coleta",
+      detalhe:
+        formatCoordenadas(coleta.NU_LATITUDE, coleta.NU_LONGITUDE, coleta.NU_PRECISAO_GPS) ?? "",
+    });
+  }
+
+  return pontos;
+}
+
+function MapaColeta({ coleta }: { coleta: ColetaDetalheData }) {
+  const pontos = pontosDaColeta(coleta);
+
+  if (pontos.length === 0) {
+    return (
+      <div className="view-coleta__mapa-vazio">
+        <MapPin size={15} />
+        <span>
+          Esta coleta não tem coordenadas: o formulário não pede GPS ou a pergunta
+          ficou sem resposta.
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="view-coleta__mapa-bloco">
+      <MapaPontos
+        pontos={pontos}
+        altura={300}
+        zoomPonto={13}
+        className="view-coleta__mapa"
+      />
+
+      <ul className="view-coleta__mapa-legenda">
+        {pontos.map((ponto) => (
+          <li key={ponto.id}>
+            <span
+              className="view-coleta__mapa-marca"
+              style={{ background: ponto.cor }}
+              aria-hidden="true"
+            />
+            <span className="view-coleta__mapa-rotulo">{ponto.rotulo}</span>
+            <span className="view-coleta__mapa-coord">{ponto.detalhe}</span>
+            <a
+              className="view-coleta__mapa-link"
+              href={`https://www.google.com/maps?q=${ponto.latitude},${ponto.longitude}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Abrir no Google Maps
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -205,21 +321,14 @@ export function ViewColeta({ coletaId }: ViewColetaProps) {
         </MetadataSection>
 
         {/* LOCALIZAÇÃO */}
-        <MetadataSection
-          title="Localização"
-          icon={<MapPin size={16} />}
-          columns={3}
-        >
-          <MetadataField
-            label="Coordenadas"
-            value={formatCoordenadas(
-              coleta.NU_LATITUDE,
-              coleta.NU_LONGITUDE,
-              coleta.NU_PRECISAO_GPS,
-            )}
-            fullWidth
-          />
-        </MetadataSection>
+        <section className="view-coleta__section">
+          <h3 className="view-coleta__section-title">
+            <MapPin size={16} />
+            <span>Localização</span>
+          </h3>
+
+          <MapaColeta coleta={coleta} />
+        </section>
 
         {/* SINCRONIZAÇÃO */}
         <MetadataSection

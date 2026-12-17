@@ -14,13 +14,21 @@ export interface PontoMapa {
   longitude: number;
   ativo: boolean;
   rotulo: string;
+  /** Cor do marcador; sem ela, verde (ativo) ou cinza. */
+  cor?: string;
   onClick?: () => void;
 }
 
 // Centro do Tocantins, usado quando não há pontos.
 const CENTRO_PADRAO: [number, number] = [-10.18, -48.33];
 
-function Enquadrar({ pontos }: { pontos: PontoMapa[] }) {
+function Enquadrar({
+  pontos,
+  zoomPonto = 14,
+}: {
+  pontos: PontoMapa[];
+  zoomPonto?: number;
+}) {
   const map = useMap();
 
   useEffect(() => {
@@ -32,7 +40,7 @@ function Enquadrar({ pontos }: { pontos: PontoMapa[] }) {
       map.invalidateSize();
 
       if (pontos.length === 1) {
-        map.setView([pontos[0].latitude, pontos[0].longitude], 14);
+        map.setView([pontos[0].latitude, pontos[0].longitude], zoomPonto);
         return;
       }
 
@@ -45,7 +53,7 @@ function Enquadrar({ pontos }: { pontos: PontoMapa[] }) {
     enquadrar();
     const timer = window.setTimeout(enquadrar, 350);
     return () => window.clearTimeout(timer);
-  }, [map, pontos]);
+  }, [map, pontos, zoomPonto]);
 
   return null;
 }
@@ -53,12 +61,16 @@ function Enquadrar({ pontos }: { pontos: PontoMapa[] }) {
 export function MapaPontos({
   pontos,
   altura = 260,
+  className = "monitoramento-app__mapa",
+  zoomPonto = 14,
 }: {
   pontos: PontoMapa[];
   altura?: number;
+  className?: string;
+  zoomPonto?: number;
 }) {
   return (
-    <div className="monitoramento-app__mapa" style={{ height: altura }}>
+    <div className={className} style={{ height: altura }}>
       <MapContainer
         center={CENTRO_PADRAO}
         zoom={6}
@@ -78,7 +90,7 @@ export function MapaPontos({
             pathOptions={{
               color: "#ffffff",
               weight: 2,
-              fillColor: ponto.ativo ? "#107c10" : "#8a8886",
+              fillColor: ponto.cor ?? (ponto.ativo ? "#107c10" : "#8a8886"),
               fillOpacity: 0.95,
             }}
             eventHandlers={ponto.onClick ? { click: ponto.onClick } : undefined}
@@ -89,7 +101,7 @@ export function MapaPontos({
           </CircleMarker>
         ))}
 
-        <Enquadrar pontos={pontos} />
+        <Enquadrar pontos={pontos} zoomPonto={zoomPonto} />
       </MapContainer>
     </div>
   );
