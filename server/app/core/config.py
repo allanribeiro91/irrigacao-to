@@ -37,6 +37,13 @@ class Settings(BaseSettings):
     jwt_refresh_cookie_secure: bool = False
     jwt_refresh_cookie_samesite: Literal["lax", "strict", "none"] = "lax"
 
+    # Coleta em campo (aplicativo mobile)
+    jwt_coleta_audience: str = "pds-coleta-app"
+    jwt_coleta_access_token_expire_minutes: int = 60
+    jwt_coleta_refresh_token_expire_days: int = 30
+    coleta_max_registros_lote: int = 500
+    coleta_max_anexo_bytes: int = 50 * 1024 * 1024
+
     # Storage
     s3_endpoint: str = "http://localhost:9000"
     s3_access_key: str = ""
