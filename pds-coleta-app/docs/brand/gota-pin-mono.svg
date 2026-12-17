@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="PDS Campo">
+  <rect width="48" height="48" rx="14" fill="#14532D"/>
+  <path d="M24 36V21" stroke="#ECFDF3" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M24 25.5C18.2 25.2 14.8 21.4 15.4 16.8C21.2 17.6 24 21.2 24 25.5Z" fill="#ECFDF3"/>
+  <path d="M24 23.8C29.6 22.8 33.6 18.8 32.8 14.2C26.8 15.4 24 19.4 24 23.8Z" fill="#ECFDF3"/>
+  <circle cx="24" cy="36.2" r="2.2" fill="#ECFDF3"/>
+</svg>
