@@ -111,7 +111,8 @@ export function CatalogPage() {
         item.NO_CONJUNTO_DADO,
         item.DS_DESCRICAO,
         item.NO_FONTE,
-        item.NO_FORMATO,
+        item.CO_IDENTIFICADOR,
+        item.DS_ORIGEM,
       ].some((value) =>
         String(value ?? "")
           .toLocaleLowerCase("pt-BR")
@@ -124,7 +125,7 @@ export function CatalogPage() {
   // AÇÕES DO OFFCANVAS
   // =========================================================
   function openCatalog(catalog: CatalogData) {
-    setSelectedId(catalog.CO_SEQ_CATALOGO_DADO);
+    setSelectedId(catalog.CO_SEQ_CATALOGO);
     setMode("view");
     setPanelOpen(true);
   }
@@ -147,7 +148,7 @@ export function CatalogPage() {
   // CONFIGURAÇÃO DO OFFCANVAS
   // =========================================================
   const selectedItem = items.find(
-    (item) => item.CO_SEQ_CATALOGO_DADO === selectedId,
+    (item) => item.CO_SEQ_CATALOGO === selectedId,
   );
 
   const panelTitle =
@@ -213,7 +214,7 @@ export function CatalogPage() {
         <div className="catalog-page__list">
           {filteredItems.map((catalog) => (
             <CardCatalog
-              key={catalog.CO_SEQ_CATALOGO_DADO}
+              key={catalog.CO_SEQ_CATALOGO}
               catalog={catalog}
               onClick={openCatalog}
             />
@@ -245,7 +246,7 @@ export function CatalogPage() {
       >
         {/* VISUALIZAÇÃO */}
         {mode === "view" && selectedId !== null && (
-          <ViewCatalog key={`view-${selectedId}`} catalogId={selectedId} />
+          <ViewCatalog key={`view-${selectedId}`} catalogId={selectedId} canManage={canManageCatalog} />
         )}
 
         {/* CADASTRO OU EDIÇÃO */}
@@ -257,8 +258,13 @@ export function CatalogPage() {
                 : `catalog-edit-${selectedId}`
             }
             catalogId={mode === "edit" ? selectedId : null}
-            onSaved={refreshCatalog}
+            onSaved={async (registro) => {
+               await refreshCatalog();
+               setSelectedId(registro.CO_SEQ_CATALOGO);
+               setMode("view");
+             }}
             onClose={closePanel}
+            onDeleted={refreshCatalog}
           />
         )}
       </CustomOffcanvas>

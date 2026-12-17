@@ -2,7 +2,6 @@ import {
   CalendarDays,
   ChevronRight,
   Database,
-  FileType2,
   Landmark,
   RefreshCw,
 } from "lucide-react";
@@ -69,13 +68,6 @@ export function CardCatalog({ catalog, onClick }: CardCatalogProps) {
             <span className="card-catalog__tag">{tipoDado}</span>
 
             {tema && <span className="card-catalog__tag">{tema}</span>}
-
-            {catalog.NO_FORMATO && (
-              <span className="card-catalog__tag">
-                <FileType2 size={12} />
-                {catalog.NO_FORMATO}
-              </span>
-            )}
           </span>
 
           <span className="card-catalog__metadata">

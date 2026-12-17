@@ -5,6 +5,29 @@ export const API_PATHS = {
     POST: "/catalogo-dados",
     PUT: (id: number) => `/catalogo-dados/${id}`,
     DELETE: (id: number) => `/catalogo-dados/${id}`,
+
+    FILES: {
+      LIST: (catalogoId: number) =>
+        `/catalogo-dados/${catalogoId}/arquivos`,
+
+      GET_BY_ID: (catalogoId: number, arquivoId: number) =>
+        `/catalogo-dados/${catalogoId}/arquivos/${arquivoId}`,
+
+      POST: (catalogoId: number) =>
+        `/catalogo-dados/${catalogoId}/arquivos`,
+
+      PUT: (catalogoId: number, arquivoId: number) =>
+        `/catalogo-dados/${catalogoId}/arquivos/${arquivoId}`,
+
+      DELETE: (catalogoId: number, arquivoId: number) =>
+        `/catalogo-dados/${catalogoId}/arquivos/${arquivoId}`,
+
+      UPLOAD: (catalogoId: number, arquivoId: number) =>
+        `/catalogo-dados/${catalogoId}/arquivos/${arquivoId}/upload`,
+
+      DOWNLOAD: (catalogoId: number, arquivoId: number) =>
+        `/catalogo-dados/${catalogoId}/arquivos/${arquivoId}/download`,
+    },
   },
 
   USER: {
