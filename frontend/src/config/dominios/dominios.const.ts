@@ -38,6 +38,33 @@ export const DOMINIOS_JSON = {
     EVENTUAL: 29,
     NAO_INFORMADA: 30,
   },
+
+  STATUS_SINCRONIZACAO_COLETA: {
+    SINCRONIZADO: 34,
+    ATUALIZADO: 35,
+    IGNORADO_DUPLICADO: 36,
+    CONFLITO_DESCARTADO: 37,
+    ERRO: 38,
+  },
+
+  STATUS_ENVIO_ANEXO: {
+    PENDENTE: 40,
+    ENVIANDO: 41,
+    CONCLUIDO: 42,
+    ERRO: 43,
+  },
+
+  TIPO_MIDIA: {
+    FOTO: 45,
+    VIDEO: 46,
+    AUDIO: 47,
+    DOCUMENTO: 48,
+  },
+
+  STATUS_VERSAO_FORMULARIO: {
+    PUBLICADA: 50,
+    SUBSTITUIDA: 51,
+  },
 } as const;
 
 export const DOMINIOS_LABELS = {
@@ -79,6 +106,33 @@ export const DOMINIOS_LABELS = {
     28: "Decenal",
     29: "Eventual",
     30: "Não informada",
+  },
+
+  STATUS_SINCRONIZACAO_COLETA: {
+    34: "Sincronizado",
+    35: "Atualizado",
+    36: "Ignorado por duplicidade",
+    37: "Conflito descartado",
+    38: "Erro",
+  },
+
+  STATUS_ENVIO_ANEXO: {
+    40: "Pendente",
+    41: "Enviando",
+    42: "Concluído",
+    43: "Erro",
+  },
+
+  TIPO_MIDIA: {
+    45: "Foto",
+    46: "Vídeo",
+    47: "Áudio",
+    48: "Documento",
+  },
+
+  STATUS_VERSAO_FORMULARIO: {
+    50: "Publicada",
+    51: "Substituída",
   },
 } as const;
 

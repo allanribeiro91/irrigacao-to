@@ -2,6 +2,7 @@ import { CENTRAL_PATHS } from "../../../config/paths";
 
 import {
   // ChartNoAxesCombined,
+  ClipboardList,
   Database,
   FileText,
   // LayoutDashboard,
@@ -45,6 +46,11 @@ const navigationItems = [
     label: "Catálogo",
     path: CENTRAL_PATHS.CATALOGO.path,
     icon: Database,
+  },
+  {
+    label: "Coletas",
+    path: CENTRAL_PATHS.COLETAS.path,
+    icon: ClipboardList,
   },
 ];
 

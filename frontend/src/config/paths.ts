@@ -46,6 +46,11 @@ export const CENTRAL_PATHS = {
     breadcrumb: "Catálogo / Editar Cadastro",
   },
 
+  COLETAS: {
+    path: "/portal/coletas",
+    breadcrumb: "Coletas em Campo",
+  },
+
   RELATORIOS: {
     path: "/portal/relatorios",
     breadcrumb: "Relatórios",

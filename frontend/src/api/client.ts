@@ -15,8 +15,37 @@ interface RefreshResponse {
   access_token: string;
 }
 
+// "localhost" e "127.0.0.1" são sites diferentes para o navegador: se a página
+// e a API usarem nomes diferentes, o cookie de renovação não é enviado e a
+// sessão cai quando o token de acesso vence. A API local segue o nome da página.
+const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+function resolverBaseUrl(valor: string | undefined): string | undefined {
+  if (!valor || typeof window === "undefined") return valor;
+
+  try {
+    const url = new URL(valor);
+    const paginaHost = window.location.hostname;
+
+    if (
+      LOOPBACK.has(url.hostname) &&
+      LOOPBACK.has(paginaHost) &&
+      url.hostname !== paginaHost
+    ) {
+      url.hostname = paginaHost;
+      return url.toString().replace(/\/$/, "");
+    }
+  } catch {
+    // URL relativa: já usa a origem da página.
+  }
+
+  return valor;
+}
+
+const API_BASE_URL = resolverBaseUrl(import.meta.env.VITE_API_URL);
+
 const apiClient: AxiosInstance = axios.create({
-  baseURL: import.meta.env.VITE_API_URL,
+  baseURL: API_BASE_URL,
   headers: {
     "Content-Type": "application/json",
   },
@@ -26,7 +55,7 @@ const apiClient: AxiosInstance = axios.create({
 
 // Requisições sem interceptors para renovação.
 const refreshClient = axios.create({
-  baseURL: import.meta.env.VITE_API_URL,
+  baseURL: API_BASE_URL,
   timeout: 30000,
   withCredentials: true,
 });

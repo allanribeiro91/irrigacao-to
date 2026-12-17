@@ -7,7 +7,7 @@ import "./index.css";
 interface CustomOffcanvasProps {
   open: boolean;
   onClose: () => void;
-  title: string;
+  title: ReactNode;
   subtitle?: string;
   width?: number | string;
   children: ReactNode;

@@ -1,0 +1,526 @@
+/* =========================================================
+   ABA DISPOSITIVOS (APP DE COLETA)
+   ========================================================= */
+
+.monitoramento-app {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  min-width: 0;
+}
+
+/* BARRA */
+.monitoramento-app__barra {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.monitoramento-app__busca {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+
+  border: 1px solid var(--color-border-subtle);
+  border-bottom-color: var(--color-border);
+  border-radius: 4px;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+}
+
+.monitoramento-app__busca:focus-within {
+  border-bottom: 2px solid var(--color-primary);
+}
+
+.monitoramento-app__busca input {
+  flex: 1;
+  min-width: 0;
+
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+
+  font: inherit;
+  font-size: 12px;
+}
+
+.monitoramento-app__atualizar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+
+  width: 30px;
+  height: 30px;
+
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 4px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+
+  cursor: pointer;
+}
+
+.monitoramento-app__atualizar:hover {
+  border-color: var(--color-border);
+  color: var(--color-primary);
+}
+
+/* LINHAS */
+.monitoramento-app__linha {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 0.9fr)
+    96px 90px 110px 52px 16px;
+  align-items: center;
+  gap: 14px;
+
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 6px 14px;
+
+  border: 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+
+  text-align: left;
+  font: inherit;
+  font-size: 12px;
+}
+
+.monitoramento-app__linha:last-child {
+  border-bottom: 0;
+}
+
+.monitoramento-app__linha > * {
+  min-width: 0;
+}
+
+.monitoramento-app__linha--header {
+  min-height: 32px;
+  padding-block: 0;
+
+  background: var(--color-background);
+  color: var(--color-text-muted);
+
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.monitoramento-app__linha--clicavel {
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.monitoramento-app__linha--clicavel:hover {
+  background: var(--color-background);
+}
+
+.monitoramento-app__linha--clicavel:focus-visible {
+  outline: 2px solid var(--color-focus, var(--color-primary));
+  outline-offset: -2px;
+}
+
+.monitoramento-app__duas-linhas {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.monitoramento-app__duas-linhas strong,
+.monitoramento-app__duas-linhas small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.monitoramento-app__duas-linhas strong {
+  font-weight: 600;
+}
+
+.monitoramento-app__duas-linhas small,
+.monitoramento-app__muted {
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.monitoramento-app__numero {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.monitoramento-app__chevron {
+  color: var(--color-text-muted);
+}
+
+/* SITUAÇÃO: ponto antes do nome do aparelho */
+.monitoramento-app__situacao::before {
+  content: "";
+  display: inline-block;
+
+  width: 7px;
+  height: 7px;
+  margin: 0 6px 1px 0;
+  border-radius: 50%;
+
+  background: var(--color-text-muted);
+  opacity: 0.6;
+}
+
+.monitoramento-app__situacao--conectado::before {
+  background: var(--color-success, #107c10);
+  opacity: 1;
+}
+
+.monitoramento-app__situacao--expirado::before {
+  background: var(--color-warning, #c19c00);
+  opacity: 1;
+}
+
+/* FORMULÁRIOS */
+.monitoramento-app__forms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.monitoramento-app__form {
+  display: inline-flex;
+  align-items: center;
+
+  height: 20px;
+  padding: 0 6px;
+
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 4px;
+  background: var(--color-background);
+  color: var(--color-text-secondary);
+
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.monitoramento-app__form--desatualizado {
+  border-color: #f1dfa6;
+  background: #fdf6e3;
+  color: #8a6100;
+}
+
+/* EVENTOS */
+.monitoramento-app__evento {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+
+  height: 20px;
+  padding: 0 7px;
+
+  border-radius: 4px;
+
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.monitoramento-app__evento--azul {
+  background: var(--color-primary-subtle);
+  color: var(--color-primary);
+}
+
+.monitoramento-app__evento--verde {
+  background: #e7f4e7;
+  color: #0b6a0b;
+}
+
+.monitoramento-app__evento--vermelho {
+  background: #fdecee;
+  color: #b10e2a;
+}
+
+.monitoramento-app__evento--amarelo {
+  background: #fdf6e3;
+  color: #8a6100;
+}
+
+.monitoramento-app__evento--neutro {
+  background: var(--color-background);
+  color: var(--color-text-secondary);
+}
+
+/* PAINEL DO APARELHO */
+.monitoramento-app__view {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.monitoramento-app__dados {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+
+  margin: 0;
+
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 6px;
+  background: var(--color-border-subtle);
+  overflow: hidden;
+}
+
+.monitoramento-app__dados > div {
+  min-width: 0;
+  padding: 8px 12px;
+  background: var(--color-surface);
+}
+
+.monitoramento-app__dados dt {
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.monitoramento-app__dados dd {
+  margin: 2px 0 0;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  color: var(--color-text-primary);
+  font-size: 12px;
+}
+
+.monitoramento-app__subtitulo {
+  margin: 0 0 6px;
+
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.monitoramento-app__vazio {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  margin: 0;
+
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.monitoramento-app__lista {
+  margin: 0;
+  padding: 0;
+
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 6px;
+
+  list-style: none;
+  overflow: hidden;
+}
+
+.monitoramento-app__lista li {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+
+  min-height: 36px;
+  padding: 4px 12px;
+
+  border-bottom: 1px solid var(--color-border-subtle);
+
+  font-size: 12px;
+}
+
+.monitoramento-app__lista li:last-child {
+  border-bottom: 0;
+}
+
+.monitoramento-app__lista-nome {
+  min-width: 0;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Formulários: nome, versão, data */
+.monitoramento-app__lista li:has(.monitoramento-app__ok),
+.monitoramento-app__lista li:has(.monitoramento-app__alerta) {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.monitoramento-app__data {
+  font-variant-numeric: tabular-nums;
+}
+
+.monitoramento-app__ok {
+  color: var(--color-success, #107c10);
+  font-weight: 600;
+}
+
+.monitoramento-app__alerta {
+  color: #8a6100;
+  font-weight: 600;
+}
+
+/* LOCALIZAÇÃO */
+.monitoramento-app__mapa {
+  position: relative;
+  z-index: 0;
+
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.monitoramento-app__local {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.monitoramento-app__local svg,
+.monitoramento-app__posicao svg {
+  flex-shrink: 0;
+  color: var(--color-primary);
+}
+
+.monitoramento-app__posicao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+
+  margin: 0 0 8px;
+
+  font-size: 12px;
+}
+
+.monitoramento-app__posicao a,
+.monitoramento-app__acoes a {
+  display: inline-flex;
+  color: var(--color-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.monitoramento-app__posicao a:hover,
+.monitoramento-app__acoes a:hover {
+  text-decoration: underline;
+}
+
+.monitoramento-app__acoes {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* BOTÃO DO MAPA */
+.monitoramento-app__botao-mapa {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+
+  height: 30px;
+  padding: 0 10px;
+
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 4px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.monitoramento-app__botao-mapa svg {
+  color: var(--color-primary);
+}
+
+.monitoramento-app__botao-mapa:hover {
+  border-color: var(--color-border);
+  color: var(--color-text-primary);
+}
+
+.monitoramento-app__botao-mapa--ativo {
+  border-color: var(--color-primary);
+  background: var(--color-primary-subtle);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.monitoramento-app__ao-vivo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  color: var(--color-success, #107c10);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.monitoramento-app__ao-vivo::before {
+  content: "";
+
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+
+  background: currentColor;
+  animation: monitoramento-pulso 1.6s ease-in-out infinite;
+}
+
+@keyframes monitoramento-pulso {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.monitoramento-app__mapa-vazio {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+
+  height: 64px;
+
+  border: 1px dashed var(--color-border-subtle);
+  border-radius: 6px;
+
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+/* RESPONSIVO */
+@media (max-width: 1100px) {
+  .monitoramento-app__linha {
+    grid-template-columns:
+      minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)
+      90px 16px;
+  }
+
+  .monitoramento-app__linha > :nth-child(5),
+  .monitoramento-app__linha > :nth-child(6),
+  .monitoramento-app__linha > :nth-child(7) {
+    display: none;
+  }
+
+  .monitoramento-app__dados {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

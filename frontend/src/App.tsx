@@ -8,6 +8,7 @@ import { LoginPage } from "./pages/auth/LoginPage";
 import { CadastroPage } from "./pages/auth/Cadastro";
 
 import { CatalogPage } from "./pages/portal/CatalogPage";
+import { ColetaPage } from "./pages/portal/ColetaPage";
 import { DashboardsPage } from "./pages/portal/DashboardsPage";
 import { GeoPage } from "./pages/portal/GeoPage";
 import { IndicatorsPage } from "./pages/portal/IndicatorsPage";
@@ -64,6 +65,11 @@ function App() {
         <Route
           path={portalPath(CENTRAL_PATHS.CATALOGO_EDITAR.path)}
           element={<EditCatalog />}
+        />
+
+        <Route
+          path={portalPath(CENTRAL_PATHS.COLETAS.path)}
+          element={<ColetaPage />}
         />
 
         <Route
