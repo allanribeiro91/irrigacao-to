@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ActivityIndicator, Alert, Image, Pressable } from 'react-native';
+import { View, Text, ActivityIndicator, Image, Pressable } from 'react-native';
 import { Campo, Botao, Card, ListaOpcoes } from '@/components/ui';
 import MapaCoordenadas from '@/components/MapaCoordenadas';
 import { colors, spacing, radius, type } from '@/theme';
@@ -380,6 +380,7 @@ function CampoMidia({
   propriedadeId?: string | null;
 }) {
   const [ocupado, setOcupado] = useState(false);
+  const [falhaMidia, setFalhaMidia] = useState<string | null>(null);
   const midia = (valor && typeof valor === 'object' && 'uri_local' in (valor as object))
     ? valor as MidiaResposta
     : null;
@@ -399,11 +400,12 @@ function CampoMidia({
   const acao = async (fn: () => Promise<ArquivoSelecionado | null>, tituloErro: string) => {
     if (ocupado) return;
     setOcupado(true);
+    setFalhaMidia(null);
     try {
       const arquivo = await fn();
       if (arquivo) await registrar(arquivo);
     } catch (e: any) {
-      Alert.alert(tituloErro, e?.message ?? 'Não foi possível anexar.');
+      setFalhaMidia(`${tituloErro}: ${e?.message ?? 'não foi possível anexar.'}`);
     } finally {
       setOcupado(false);
     }
@@ -487,9 +489,15 @@ function CampoMidia({
         ) : null}
       </View>
 
+      {falhaMidia ? <Text style={[type.caption, { color: colors.terra, marginTop: spacing.xs }]}>{falhaMidia}</Text> : null}
       {erro ? <Text style={[type.caption, { color: colors.terra, marginTop: spacing.xs }]}>{erro}</Text> : null}
     </View>
   );
+}
+
+function lerCoordenada(texto: string): number | null {
+  const n = Number(texto.trim().replace(',', '.'));
+  return texto.trim() && Number.isFinite(n) ? n : null;
 }
 
 function CampoGps({
@@ -502,12 +510,20 @@ function CampoGps({
   erro?: string;
 }) {
   const [capturando, setCapturando] = useState(false);
-  const ponto = (valor && typeof valor === 'object') ? valor as { latitude?: number; longitude?: number; precisao_m?: number } : null;
+  const [falha, setFalha] = useState<string | null>(null);
+  const [manual, setManual] = useState(false);
+  const [latTexto, setLatTexto] = useState('');
+  const [lonTexto, setLonTexto] = useState('');
+  const [erroManual, setErroManual] = useState<string | null>(null);
+  const ponto = (valor && typeof valor === 'object')
+    ? valor as { latitude?: number; longitude?: number; precisao_m?: number; origem?: string }
+    : null;
   const lat = ponto?.latitude;
   const lon = ponto?.longitude;
 
   const capturar = async () => {
     setCapturando(true);
+    setFalha(null);
     try {
       const c = await capturarCoordenada({ precisaoAlvoM: 15 });
       onChange({
@@ -517,11 +533,23 @@ function CampoGps({
         precisao_m: c.precisaoM,
         capturado_em: c.capturadoEm.toISOString(),
       });
+      setManual(false);
     } catch (e: any) {
-      Alert.alert('GPS', e.message);
+      setFalha(`${e?.message ?? 'Não foi possível obter a posição.'} Tente em área aberta ou digite as coordenadas.`);
     } finally {
       setCapturando(false);
     }
+  };
+
+  const salvarManual = () => {
+    const la = lerCoordenada(latTexto);
+    const lo = lerCoordenada(lonTexto);
+    if (la == null || la < -90 || la > 90) return setErroManual('Latitude inválida. Use graus decimais, ex.: -10.1849');
+    if (lo == null || lo < -180 || lo > 180) return setErroManual('Longitude inválida. Use graus decimais, ex.: -48.3336');
+    setErroManual(null);
+    setFalha(null);
+    onChange({ latitude: la, longitude: lo, capturado_em: new Date().toISOString(), origem: 'manual' });
+    setManual(false);
   };
 
   return (
@@ -536,20 +564,58 @@ function CampoGps({
             onPress={(c) => onChange({ ...(ponto || {}), ...c, precisao_m: undefined })}
           />
         ) : (
-          <View style={{ height: 160, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.areia }}>
+          <View style={{ height: 140, alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: colors.fundoProfundo }}>
+            {capturando ? <ActivityIndicator color={colors.primaria} /> : null}
             <Text style={[type.caption, { textAlign: 'center', paddingHorizontal: spacing.md }]}>
-              Capture as coordenadas GPS
+              {capturando ? 'Buscando sinal GPS…' : 'Nenhuma coordenada registrada'}
             </Text>
           </View>
         )}
       </Card>
+
       {lat != null && lon != null ? (
         <Text style={[type.caption, { marginBottom: spacing.sm }]}>
-          {formatarCoordenada(lat, lon)} · precisão {ponto?.precisao_m?.toFixed?.(0) ?? '—'} m
+          {formatarCoordenada(lat, lon)}
+          {ponto?.origem === 'manual' ? ' · digitada' : ` · precisão ${ponto?.precisao_m?.toFixed?.(0) ?? '—'} m`}
         </Text>
       ) : null}
-      {capturando ? <ActivityIndicator color={colors.folha} style={{ marginBottom: spacing.sm }} /> : null}
-      <Botao titulo={lat != null ? 'Capturar de novo' : 'Capturar GPS'} onPress={capturar} carregando={capturando} variante={lat != null ? 'secundario' : 'primario'} />
+
+      <Botao
+        titulo={lat != null ? 'Capturar de novo' : 'Capturar GPS'}
+        onPress={capturar}
+        carregando={capturando}
+        variante={lat != null ? 'secundario' : 'primario'}
+      />
+
+      {falha ? <Text style={[type.caption, { color: colors.terra, marginTop: spacing.sm }]}>{falha}</Text> : null}
+
+      {manual ? (
+        <View style={{ marginTop: spacing.md }}>
+          <Campo label="Latitude" valor={latTexto} onChange={setLatTexto} placeholder="-10.184900" teclado="numeric" />
+          <Campo label="Longitude" valor={lonTexto} onChange={setLonTexto} placeholder="-48.333600" teclado="numeric" />
+          {erroManual ? <Text style={[type.caption, { color: colors.terra, marginBottom: spacing.sm }]}>{erroManual}</Text> : null}
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <Botao titulo="Cancelar" variante="secundario" onPress={() => { setManual(false); setErroManual(null); }} style={{ flex: 1 }} />
+            <Botao titulo="Usar coordenadas" onPress={salvarManual} style={{ flex: 1 }} />
+          </View>
+        </View>
+      ) : (
+        <Pressable
+          onPress={() => {
+            setLatTexto(lat != null ? String(lat) : '');
+            setLonTexto(lon != null ? String(lon) : '');
+            setManual(true);
+          }}
+          hitSlop={8}
+          style={{ alignSelf: 'center', paddingVertical: spacing.sm, marginTop: spacing.xs }}
+          accessibilityRole="button"
+        >
+          <Text style={[type.caption, { color: colors.primaria, fontFamily: 'IBMPlexSans_600SemiBold' }]}>
+            Sem sinal? Digitar coordenadas
+          </Text>
+        </Pressable>
+      )}
+
       {erro ? <Text style={[type.caption, { color: colors.terra, marginTop: spacing.xs }]}>{erro}</Text> : null}
     </View>
   );

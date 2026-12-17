@@ -3,6 +3,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { database, propriedadesCollection, anexosCollection, filaCollection } from '@/db';
 import { kv, prefs, secure } from '@/storage/prefs';
 import { ANEXOS_DIR, THUMBS_DIR } from '@/services/files';
+import { desativarBiometria } from '@/services/biometria';
 
 function limparChavesKv() {
   const chaves = [
@@ -74,6 +75,7 @@ export async function limparDadosLocais(): Promise<{
 export async function limparTudoIncluindoSessao() {
   const r = await limparDadosLocais();
   await secure.clearTokens();
+  await desativarBiometria();
   prefs.usuarioEmail = '';
   prefs.usuarioCpf = '';
   prefs.usuarioNome = '';

@@ -3,7 +3,7 @@ import { View, Text, FlatList, Image, Pressable, Alert, ActivityIndicator } from
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Q } from '@/db';
 import { Ionicons } from '@expo/vector-icons';
-import { Botao, Card, Selo, Vazio } from '@/components/ui';
+import { Botao, Card, Selo, Vazio, BarraApp } from '@/components/ui';
 import { colors, spacing, radius, type } from '@/theme';
 import { anexosCollection, propriedadesCollection } from '@/db';
 import type Anexo from '@/db/models/Anexo';
@@ -105,6 +105,11 @@ export default function AnexosScreen({ route, navigation }: any) {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.fundo }} edges={['bottom']}>
+      <BarraApp
+        titulo="Anexos"
+        subtitulo={route.params?.nomePropriedade}
+        onVoltar={() => navigation.goBack()}
+      />
       <FlatList
         data={anexos}
         keyExtractor={(a) => a.id}
@@ -124,7 +129,7 @@ export default function AnexosScreen({ route, navigation }: any) {
           <Vazio
             icone="attach-outline"
             titulo="Nenhum anexo ainda"
-            descricao="Anexe PDFs, contratos, planilhas e fotos da propriedade. Tudo fica salvo no aparelho e sobe quando houver sinal."
+            descricao="Anexe PDFs, contratos, planilhas e fotos da coleta. Tudo fica salvo no aparelho e sobe quando houver sinal."
           />
         }
       />
@@ -140,7 +145,7 @@ export default function AnexosScreen({ route, navigation }: any) {
           <Botao titulo="Tirar foto" variante="secundario" onPress={adicionarFoto} style={{ flex: 1 }} />
           <Botao titulo="Anexar arquivos" onPress={adicionarDocumentos} style={{ flex: 1 }} />
         </View>
-        <Botao titulo="Gerar relatório em PDF" variante="fantasma" onPress={exportar} />
+        <Botao titulo="Exportar formulário em PDF" variante="fantasma" onPress={exportar} />
       </View>
     </SafeAreaView>
   );

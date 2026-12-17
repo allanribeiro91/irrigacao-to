@@ -4,6 +4,7 @@ import { prefs } from '@/storage/prefs';
 import { enfileirar } from './sync/queue';
 import { apagarArquivo, ArquivoSelecionado } from './files';
 import { tituloColeta } from '@/services/formTypes';
+import { posicaoParaAcesso } from '@/services/location';
 
 export type PayloadColeta = Record<string, unknown>;
 
@@ -99,6 +100,12 @@ export async function salvarRascunho(id: string, dados: DadosColeta) {
 export async function finalizar(id: string, dados: DadosColeta) {
   const prop = await propriedadesCollection.find(id);
   const payload = (dados.payload ?? prop.payload) as PayloadColeta;
+  // Formulário sem pergunta de GPS respondida: registra onde a coleta foi
+  // concluída (posição do aparelho), para a coleta aparecer no mapa do portal.
+  // Nunca segura a conclusão: sem permissão/sinal em 5 s, segue sem posição.
+  const local = !extrairGps(payload) && prop.latitude == null
+    ? await posicaoParaAcesso({ pedirPermissao: true, timeoutMs: 5000 })
+    : null;
   await database.write(async () => {
     await prop.update((p) => {
       aplicarPayload(p, payload, {
@@ -106,6 +113,11 @@ export async function finalizar(id: string, dados: DadosColeta) {
         formularioVersao: (dados.formularioVersao as number) ?? p.formularioVersao,
         etapaAtual: dados.etapaAtual,
       });
+      if (local) {
+        p.latitude = local.NU_LATITUDE;
+        p.longitude = local.NU_LONGITUDE;
+        p.precisaoM = local.NU_PRECISAO_M;
+      }
       p.status = 'completo';
       p.estadoSync = 'pendente';
     });

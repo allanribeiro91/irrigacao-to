@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
-import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme, getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
@@ -106,19 +106,31 @@ const tab = StyleSheet.create({
 
 function ColetasStack() {
   return (
-    <Stack.Navigator screenOptions={headerPadrao} initialRouteName="Catalogo">
-      <Stack.Screen name="Catalogo" component={CatalogoFormulariosScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="Lista" component={DashboardScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="Propriedade" component={PropriedadeDetalheScreen} options={{ title: 'Coleta' }} />
-      <Stack.Screen name="Formulario" component={PropriedadeFormScreen} options={{ title: 'Nova coleta' }} />
-      <Stack.Screen
-        name="Anexos"
-        component={AnexosScreen}
-        options={({ route }: any) => ({ title: route.params?.nomePropriedade || 'Anexos' })}
-      />
+    // Todas as telas usam o cabeçalho próprio do app (BarraApp). O cabeçalho nativo do
+    // iOS recente fica translúcido por cima do conteúdo e escondia o topo das telas.
+    <Stack.Navigator screenOptions={{ ...headerPadrao, headerShown: false }} initialRouteName="Catalogo">
+      <Stack.Screen name="Catalogo" component={CatalogoFormulariosScreen} />
+      <Stack.Screen name="Lista" component={DashboardScreen} />
+      <Stack.Screen name="Propriedade" component={PropriedadeDetalheScreen} />
+      <Stack.Screen name="Formulario" component={PropriedadeFormScreen} options={{ gestureEnabled: false }} />
+      <Stack.Screen name="Anexos" component={AnexosScreen} />
     </Stack.Navigator>
   );
 }
+
+const estiloBarraAbas = {
+  height: Platform.OS === 'ios' ? 80 : 56,
+  paddingTop: 0,
+  paddingBottom: Platform.OS === 'ios' ? 24 : 0,
+  backgroundColor: colors.superficie,
+  borderTopWidth: 1,
+  borderTopColor: colors.bordaSutil,
+  elevation: 0,
+  shadowOpacity: 0,
+};
+
+/** Telas que ocupam a tela inteira, sem a barra de abas (o formulário em andamento). */
+const TELAS_SEM_ABAS = new Set(['Formulario']);
 
 function AppTabs() {
   return (
@@ -126,16 +138,7 @@ function AppTabs() {
       screenOptions={{
         headerShown: false,
         tabBarShowLabel: false,
-        tabBarStyle: {
-          height: Platform.OS === 'ios' ? 80 : 56,
-          paddingTop: 0,
-          paddingBottom: Platform.OS === 'ios' ? 24 : 0,
-          backgroundColor: colors.superficie,
-          borderTopWidth: 1,
-          borderTopColor: colors.bordaSutil,
-          elevation: 0,
-          shadowOpacity: 0,
-        },
+        tabBarStyle: estiloBarraAbas,
         tabBarItemStyle: {
           justifyContent: 'center',
         },
@@ -144,7 +147,10 @@ function AppTabs() {
       <Tab.Screen
         name="Formularios"
         component={ColetasStack}
-        options={{
+        options={({ route }) => ({
+          tabBarStyle: TELAS_SEM_ABAS.has(getFocusedRouteNameFromRoute(route) ?? '')
+            ? { display: 'none' as const }
+            : estiloBarraAbas,
           tabBarIcon: ({ focused }) => (
             <TabIcon
               rotulo="Formulários"
@@ -153,7 +159,7 @@ function AppTabs() {
               iconAtivo="grid"
             />
           ),
-        }}
+        })}
       />
       <Tab.Screen
         name="Fila"

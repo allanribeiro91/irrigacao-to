@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
-  View, Text, ScrollView, Alert, Platform, StyleSheet, Pressable, TextInput, Switch,
+  View, Text, ScrollView, Alert, Platform, StyleSheet, Pressable, TextInput, Switch, Modal,
+  KeyboardAvoidingView, ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
@@ -15,6 +16,14 @@ import { api } from '@/services/api';
 import { useSyncStore } from '@/store/useSyncStore';
 import { API_BASE_URL } from '@/config';
 import * as FileSystem from 'expo-file-system/legacy';
+import {
+  infoBiometria,
+  biometriaAtiva,
+  ativarBiometria,
+  desativarBiometria,
+  type InfoBiometria,
+} from '@/services/biometria';
+import { ErroServidor } from '@/services/api';
 
 const mb = (b: number) => `${(b / 1024 / 1024).toFixed(1)} MB`;
 
@@ -71,6 +80,57 @@ export default function ConfiguracoesScreen() {
   const [carregando, setCarregando] = useState(false);
   const [logadoComo, setLogadoComo] = useState(prefs.usuarioNome || prefs.usuarioCpf);
   const { setAutenticado } = useSyncStore();
+  const [bio, setBio] = useState<InfoBiometria | null>(null);
+  const [bioLigada, setBioLigada] = useState(biometriaAtiva());
+  const [modalBio, setModalBio] = useState(false);
+  const [senhaBio, setSenhaBio] = useState('');
+  const [erroBio, setErroBio] = useState('');
+  const [salvandoBio, setSalvandoBio] = useState(false);
+
+  useEffect(() => {
+    infoBiometria().then(setBio);
+  }, []);
+
+  const alternarBiometria = async (ligar: boolean) => {
+    if (!bio) return;
+    if (!ligar) {
+      await desativarBiometria();
+      setBioLigada(false);
+      return;
+    }
+    setSenhaBio('');
+    setErroBio('');
+    setModalBio(true);
+  };
+
+  const confirmarAtivacao = async () => {
+    if (!bio || salvandoBio) return;
+    const cpfConta = prefs.usuarioCpf;
+    if (!senhaBio) return setErroBio('Informe sua senha.');
+    if (!cpfConta) return setErroBio('Entre novamente com CPF e senha para ativar.');
+    setSalvandoBio(true);
+    setErroBio('');
+    try {
+      // Confere a senha na API antes de guardar.
+      await api.login(cpfConta, senhaBio);
+      const ok = await ativarBiometria(cpfConta, senhaBio, bio.nome);
+      if (ok) {
+        setBioLigada(true);
+        setModalBio(false);
+      } else {
+        setErroBio(`${bio.nome} não confirmado. Tente de novo.`);
+      }
+    } catch (e) {
+      setErroBio(
+        e instanceof ErroServidor && (e.status === 401 || e.status === 403)
+          ? 'Senha incorreta.'
+          : (e as Error)?.message || 'Não foi possível confirmar agora.',
+      );
+    } finally {
+      setSalvandoBio(false);
+      setSenhaBio('');
+    }
+  };
 
   const nomeExibicao = logadoComo || 'Coletor';
   const cpf = prefs.usuarioCpf;
@@ -144,7 +204,9 @@ export default function ConfiguracoesScreen() {
   const testarApi = async () => {
     setCarregando(true);
     try {
-      prefs.apiBaseUrl = url.trim() || API_BASE_URL;
+      const informada = url.trim().replace(/\/+$/, '');
+      // Só guarda quando é diferente do padrão do app; o padrão não precisa ser salvo.
+      prefs.apiBaseUrl = informada && informada !== API_BASE_URL ? informada : '';
       const h = await api.ping();
       Alert.alert('API', `OK · ${h.status ?? 'online'} · ${prefs.apiBaseUrl}`);
     } catch (e: any) {
@@ -190,6 +252,28 @@ export default function ConfiguracoesScreen() {
             <Text style={s.sairTexto}>Sair</Text>
           </Pressable>
         </View>
+
+        {/* Segurança */}
+        {bio?.disponivel ? (
+          <>
+            <Secao icone="shield-checkmark-outline" titulo="Segurança" />
+            <View style={s.card}>
+              <View style={s.toggleLinha}>
+                <View style={s.toggleTexto}>
+                  <Text style={s.toggleTitulo}>Entrar com {bio.nome}</Text>
+                  <Text style={s.toggleDesc}>Dispensa a senha ao abrir o app neste aparelho</Text>
+                </View>
+                <Switch
+                  value={bioLigada}
+                  onValueChange={alternarBiometria}
+                  trackColor={{ false: colors.borda, true: colors.primaria }}
+                  thumbColor="#FFFFFF"
+                  {...SWITCH_WEB}
+                />
+              </View>
+            </View>
+          </>
+        ) : null}
 
         {/* Envio */}
         <Secao icone="cloud-upload-outline" titulo="Envio" />
@@ -260,7 +344,7 @@ export default function ConfiguracoesScreen() {
           <Text style={s.campoLabel}>Endereço da API</Text>
           <TextInput
             value={url}
-            onChangeText={(v) => { setUrl(v); prefs.apiBaseUrl = v; }}
+            onChangeText={setUrl}
             autoCapitalize="none"
             autoCorrect={false}
             placeholder={API_BASE_URL}
@@ -296,11 +380,67 @@ export default function ConfiguracoesScreen() {
         <Text style={s.versaoApp}>PDS Coleta · funciona offline</Text>
         <FaixaInstitucional />
       </ScrollView>
+      <Modal visible={modalBio} transparent animationType="fade" onRequestClose={() => setModalBio(false)}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.modalFundo}>
+          <View style={s.modalCaixa}>
+            <Text style={s.modalTitulo}>Ativar {bio?.nome}</Text>
+            <Text style={s.modalTexto}>Confirme sua senha. Ela fica guardada no cofre deste aparelho e só é usada depois do {bio?.nome}.</Text>
+            <TextInput
+              value={senhaBio}
+              onChangeText={(v) => { setSenhaBio(v); if (erroBio) setErroBio(''); }}
+              placeholder="Sua senha"
+              placeholderTextColor={colors.textoDesab}
+              secureTextEntry
+              autoFocus
+              autoCapitalize="none"
+              autoCorrect={false}
+              textContentType="password"
+              returnKeyType="go"
+              onSubmitEditing={confirmarAtivacao}
+              style={s.modalInput}
+            />
+            {erroBio ? <Text style={s.modalErro}>{erroBio}</Text> : null}
+            <View style={s.modalAcoes}>
+              <Pressable onPress={() => setModalBio(false)} style={s.modalBtn} accessibilityRole="button">
+                <Text style={s.modalBtnTexto}>Cancelar</Text>
+              </Pressable>
+              <Pressable
+                onPress={confirmarAtivacao}
+                disabled={salvandoBio}
+                style={[s.modalBtn, s.modalBtnPrimario]}
+                accessibilityRole="button"
+              >
+                {salvandoBio ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={[s.modalBtnTexto, { color: '#FFFFFF' }]}>Ativar</Text>}
+              </Pressable>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </View>
   );
 }
 
 const s = StyleSheet.create({
+  modalFundo: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
+  modalCaixa: { width: '100%', maxWidth: 380, backgroundColor: colors.superficie, borderRadius: 14, padding: 20 },
+  modalTitulo: { fontFamily: fonts.uiSemi, fontSize: 17, color: colors.texto },
+  modalTexto: { fontFamily: fonts.ui, fontSize: 13, lineHeight: 19, color: colors.textoSec, marginTop: 6, marginBottom: 14 },
+  modalInput: {
+    minHeight: 46,
+    borderWidth: 1,
+    borderColor: colors.borda,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    fontFamily: fonts.ui,
+    fontSize: 15,
+    color: colors.texto,
+    ...SEM_CONTORNO_WEB,
+  },
+  modalErro: { fontFamily: fonts.uiMedium, fontSize: 12, color: colors.perigo, marginTop: 8 },
+  modalAcoes: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 16 },
+  modalBtn: { minHeight: 40, minWidth: 92, paddingHorizontal: 14, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  modalBtnPrimario: { backgroundColor: colors.primaria },
+  modalBtnTexto: { fontFamily: fonts.uiSemi, fontSize: 14, color: colors.primaria },
   root: {
     flex: 1,
     backgroundColor: colors.fundo,

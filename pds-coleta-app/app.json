@@ -77,7 +77,18 @@
           "resizeMode": "contain",
           "backgroundColor": "#F6F8FA"
         }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "O PDS Coleta usa o Face ID para você entrar sem digitar a senha."
+        }
       ]
-    ]
+    ],
+    "ios": {
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "O PDS Coleta usa o Face ID para você entrar sem digitar a senha."
+      }
+    }
   }
 }

@@ -6,10 +6,12 @@ type Props = {
   atual: number;
   total: number;
   secao?: string;
+  secaoNumero?: number;
+  totalSecoes?: number;
 };
 
 /** Progresso do formulário: linha fina azul e contador, no estilo do portal. */
-export function ProgressoCampo({ atual, total, secao }: Props) {
+export function ProgressoCampo({ atual, total, secao, secaoNumero, totalSecoes }: Props) {
   const feito = Math.min(atual + 1, total);
   const pct = total > 0 ? Math.min(1, Math.max(0, feito / total)) : 0;
   const anim = useRef(new Animated.Value(pct)).current;
@@ -28,9 +30,14 @@ export function ProgressoCampo({ atual, total, secao }: Props) {
   return (
     <View style={s.root}>
       <View style={s.linha}>
-        <Text style={s.secao} numberOfLines={1}>{secao || 'Formulário'}</Text>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          {secaoNumero && totalSecoes ? (
+            <Text style={s.etapa}>Seção {secaoNumero} de {totalSecoes}</Text>
+          ) : null}
+          <Text style={s.secao} numberOfLines={2}>{secao || 'Formulário'}</Text>
+        </View>
         <Text style={s.contador}>
-          {feito} de {total} · {Math.round(pct * 100)}%
+          {feito}/{total} · {Math.round(pct * 100)}%
         </Text>
       </View>
       <View style={s.trilho}>
@@ -56,10 +63,18 @@ const s = StyleSheet.create({
     gap: spacing.md,
     marginBottom: 6,
   },
-  secao: {
-    flex: 1,
+  etapa: {
     fontFamily: fonts.uiSemi,
-    fontSize: 12,
+    fontSize: 10,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: colors.primaria,
+    marginBottom: 1,
+  },
+  secao: {
+    fontFamily: fonts.uiSemi,
+    fontSize: 13,
+    lineHeight: 17,
     color: colors.texto,
   },
   contador: {

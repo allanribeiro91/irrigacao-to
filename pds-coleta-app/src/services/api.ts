@@ -361,7 +361,10 @@ function mensagemDeErro(body: unknown, fallback: string): string {
 /** Endereço base, descartando a API antiga (Heroku) salva por versões anteriores do app. */
 function urlBase(): string {
   const salva = (prefs.apiBaseUrl || '').trim().replace(/\/+$/, '');
-  const base = !salva || /herokuapp\.com/i.test(salva) ? API_BASE_URL : salva;
+  // Em desenvolvimento (Expo Go) vale sempre o .env: o IP do computador muda de uma
+  // rede para outra e um endereço salvo no celular ficaria apontando para o lugar errado.
+  const usarPadrao = __DEV__ || !salva || /herokuapp\.com/i.test(salva);
+  const base = usarPadrao ? API_BASE_URL : salva;
   return base.endsWith(API_PREFIX) ? base : `${base}${API_PREFIX}`;
 }
 
@@ -412,6 +415,7 @@ async function request<T>(
     return (await res.json()) as T;
   } catch (e: any) {
     if (e instanceof ErroServidor || e instanceof ErroAuth) throw e;
+    if (__DEV__) console.warn(`[api] falha em ${urlBase()}${path}: ${e?.name ?? ''} ${e?.message ?? e}`);
     throw new ErroRede(e?.name === 'AbortError' ? 'Tempo esgotado' : 'Sem conexão');
   } finally {
     clearTimeout(timer);
@@ -464,6 +468,7 @@ export const api = {
     const data = await request<TokenApi>('/coleta/auth/login', {
       method: 'POST',
       auth: false,
+      timeoutMs: 15000,
       body: JSON.stringify({
         co_cpf: cpf,
         ds_senha: senha,
