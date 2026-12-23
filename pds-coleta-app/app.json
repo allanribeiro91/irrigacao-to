@@ -20,7 +20,8 @@
       "versionCode": 2,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#F6F8FA"
+        "monochromeImage": "./assets/adaptive-icon-mono.png",
+        "backgroundColor": "#0A1C6E"
       },
       "permissions": [
         "ACCESS_FINE_LOCATION",
@@ -74,8 +75,9 @@
         "expo-splash-screen",
         {
           "image": "./assets/splash.png",
+          "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#F6F8FA"
+          "backgroundColor": "#0A1C6E"
         }
       ],
       [

@@ -6,24 +6,27 @@ import {
   Pressable,
   ScrollView,
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
+  LayoutAnimation,
   Platform,
-  Animated,
-  Easing,
   StyleSheet,
   ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
+import { StatusBar } from 'expo-status-bar';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { prefs } from '@/storage/prefs';
 import { api, ErroServidor, ErroRede } from '@/services/api';
 import { useSyncStore } from '@/store/useSyncStore';
 import { API_BASE_URL } from '@/config';
 import { sincronizarCatalogo } from '@/services/formCatalog';
-import { FaixaInstitucional } from '@/components/FaixaInstitucional';
-import { colors, fonts, SEM_CONTORNO_WEB } from '@/theme';
+import { CampoIrrigado } from '@/components/CampoIrrigado';
+import { IconePortal } from '@/components/IconePortal';
+import { cena, colors, fonts, radius, SEM_CONTORNO_WEB } from '@/theme';
 import { digitosCpf, formatarCpf } from '@/services/cpf';
 import {
   infoBiometria,
@@ -40,9 +43,9 @@ import {
 
 type RefCampo = React.ComponentRef<typeof TextInput>;
 
-const AZUL_PROFUNDO = '#09228F';
-const AZUL = '#0F33D5';
 const VERSAO = '2.0.0';
+/** Ícone da placa: mesma altura das duas linhas de texto (15 + 13). */
+const ALTURA_MARCA = 28;
 
 /* ------------------------------------------------------------------ */
 /* Peças visuais                                                       */
@@ -54,9 +57,28 @@ function IconeBiometria({ tipo, tamanho, cor }: { tipo: InfoBiometria['tipo']; t
   return <Ionicons name="finger-print" size={tamanho} color={cor} />;
 }
 
+/** Altura da lavoura no topo; encolhe com o teclado aberto para os campos caberem. */
+function useAlturaTopo(altura: number, margemTopo: number) {
+  const [teclado, setTeclado] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const ios = Platform.OS === 'ios';
+    const mudar = (aberto: boolean) => () => {
+      if (ios) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      setTeclado(aberto);
+    };
+    const abre = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', mudar(true));
+    const fecha = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', mudar(false));
+    return () => { abre.remove(); fecha.remove(); };
+  }, []);
+
+  const cheia = Math.min(340, Math.max(200, Math.round(altura * 0.38)));
+  return { teclado, alturaTopo: teclado ? margemTopo + 84 : cheia + margemTopo };
+}
+
 function Campo({
   label,
-  icone,
   valor,
   onChange,
   placeholder,
@@ -71,7 +93,6 @@ function Campo({
   erro,
 }: {
   label: string;
-  icone: keyof typeof Ionicons.glyphMap;
   valor: string;
   onChange: (v: string) => void;
   placeholder?: string;
@@ -87,19 +108,17 @@ function Campo({
 }) {
   const [foco, setFoco] = useState(false);
   const [mostrar, setMostrar] = useState(false);
-  const corIcone = erro ? colors.perigo : foco ? AZUL : colors.textoMudo;
 
   return (
     <View style={s.campo}>
       <Text style={s.campoLabel}>{label}</Text>
       <View style={[s.campoCaixa, foco && s.campoCaixaFoco, erro && s.campoCaixaErro]}>
-        <Ionicons name={icone} size={18} color={corIcone} />
         <TextInput
           ref={inputRef}
           value={valor}
           onChangeText={onChange}
           placeholder={placeholder}
-          placeholderTextColor={colors.textoDesab}
+          placeholderTextColor={colors.textoMudo}
           secureTextEntry={secreto && !mostrar}
           keyboardType={teclado}
           autoCapitalize="none"
@@ -117,35 +136,52 @@ function Campo({
         {secreto ? (
           <Pressable
             onPress={() => setMostrar((v) => !v)}
-            hitSlop={12}
+            style={s.campoAcao}
             accessibilityRole="button"
             accessibilityLabel={mostrar ? 'Ocultar senha' : 'Mostrar senha'}
           >
-            <Ionicons name={mostrar ? 'eye-off-outline' : 'eye-outline'} size={18} color={colors.textoMudo} />
+            <Ionicons name={mostrar ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.textoSec} />
           </Pressable>
+        ) : null}
+        {/* Realce por cima da borda: o campo não muda de altura ao focar */}
+        {foco || erro ? (
+          <View style={[s.campoRealce, erro && { backgroundColor: colors.perigo }]} />
         ) : null}
       </View>
     </View>
   );
 }
 
-function BotaoPrimario({ titulo, onPress, carregando }: { titulo: string; onPress: () => void; carregando?: boolean }) {
+function Botao({
+  titulo,
+  onPress,
+  carregando,
+  secundario,
+  icone,
+}: {
+  titulo: string;
+  onPress: () => void;
+  carregando?: boolean;
+  secundario?: boolean;
+  icone?: React.ReactNode;
+}) {
   return (
     <Pressable
       onPress={onPress}
       disabled={carregando}
       accessibilityRole="button"
       accessibilityLabel={titulo}
-      style={({ pressed }) => [s.primario, pressed && !carregando && s.primarioPressionado, carregando && { opacity: 0.8 }]}
+      accessibilityState={{ busy: !!carregando, disabled: !!carregando }}
+      style={({ pressed }) => [
+        s.botao,
+        secundario ? s.botaoSecundario : s.botaoPrimario,
+        pressed && { backgroundColor: secundario ? colors.fundoProfundo : colors.primariaAtiva },
+      ]}
     >
-      {carregando ? (
-        <ActivityIndicator size="small" color="#FFFFFF" />
-      ) : (
-        <>
-          <Text style={s.primarioTexto}>{titulo}</Text>
-          <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
-        </>
-      )}
+      {carregando ? <ActivityIndicator size="small" color="#FFFFFF" /> : icone}
+      <Text style={[s.botaoTexto, secundario && { color: colors.texto }]}>
+        {carregando ? 'Entrando...' : titulo}
+      </Text>
     </Pressable>
   );
 }
@@ -153,7 +189,7 @@ function BotaoPrimario({ titulo, onPress, carregando }: { titulo: string; onPres
 function AvisoErro({ texto }: { texto: string }) {
   return (
     <View style={s.erro} accessibilityRole="alert" accessibilityLiveRegion="polite">
-      <Ionicons name="alert-circle" size={16} color={colors.perigo} />
+      <Ionicons name="alert-circle-outline" size={18} color={colors.perigo} />
       <Text style={s.erroTexto}>{texto}</Text>
     </View>
   );
@@ -196,6 +232,9 @@ function mensagemDeFalha(e: unknown): string {
 
 export default function LoginScreen() {
   const { setAutenticado, sincronizarAgora } = useSyncStore();
+  const margens = useSafeAreaInsets();
+  const janela = useWindowDimensions();
+  const { teclado, alturaTopo } = useAlturaTopo(janela.height, margens.top);
 
   const [bio, setBio] = useState<InfoBiometria | null>(null);
   // "retorno": conta lembrada com biometria; "senha": formulário completo.
@@ -207,19 +246,7 @@ export default function LoginScreen() {
   const senhaRef = useRef<RefCampo>(null);
   const tentouAutomatico = useRef(false);
 
-  const entrada = useRef(new Animated.Value(0)).current;
-
   const nomeLembrado = prefs.usuarioNome;
-  const primeiroNome = nomeLembrado.split(' ')[0] || '';
-
-  useEffect(() => {
-    Animated.timing(entrada, {
-      toValue: 1,
-      duration: 480,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: Platform.OS !== 'web',
-    }).start();
-  }, [entrada]);
 
   useEffect(() => {
     let vivo = true;
@@ -316,165 +343,152 @@ export default function LoginScreen() {
     setErro('');
   };
 
-  const subir = entrada.interpolate({ inputRange: [0, 1], outputRange: [16, 0] });
-
   return (
     <View style={s.root}>
       <StatusBar style="light" />
-      <LinearGradient
-        colors={[AZUL_PROFUNDO, AZUL]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={s.hero}
-      >
-        {/* Ondas finas de fundo (água / irrigação) */}
-        <View style={[s.anel, { width: 340, height: 340, top: -150, right: -120 }]} />
-        <View style={[s.anel, { width: 240, height: 240, top: -100, right: -70 }]} />
-        <View style={[s.anel, { width: 150, height: 150, top: -55, right: -25 }]} />
-      </LinearGradient>
-
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
-          <ScrollView
-            contentContainerStyle={s.scroll}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
-            <Animated.View style={[s.conteudo, { opacity: entrada, transform: [{ translateY: subir }] }]}>
-              {/* Marca */}
-              <View style={s.marca}>
-                <View style={s.marcaSelo}>
-                  <Ionicons name="water" size={22} color={AZUL} />
-                </View>
-                <Text style={s.marcaNome}>PDS Coleta</Text>
-                <Text style={s.marcaSub}>App de coleta de dados em campo</Text>
+        <ScrollView
+          contentContainerStyle={{ flexGrow: 1 }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+        >
+          {/* Lavoura e nome do app */}
+          <View style={{ height: alturaTopo }}>
+            <CampoIrrigado largura={janela.width} altura={alturaTopo} trabalhando={carregando} />
+            <LinearGradient
+              colors={['rgba(10,28,110,0.55)', 'rgba(10,28,110,0)', 'rgba(10,28,110,0.92)']}
+              locations={[0, 0.4, 1]}
+              style={StyleSheet.absoluteFill}
+              pointerEvents="none"
+            />
+            <View style={[s.topo, { paddingTop: margens.top + 14 }]}>
+              {teclado ? null : (
+                <BlurView intensity={30} tint="dark" style={s.placa}>
+                  <View style={s.placaFundo} />
+                  <IconePortal tamanho={ALTURA_MARCA} />
+                  <View>
+                    <Text style={s.placaTitulo}>Polo de Agricultura Irrigada</Text>
+                    <Text style={s.placaSub}>Sudoeste do Tocantins</Text>
+                  </View>
+                </BlurView>
+              )}
+              <Text style={[s.nomeApp, teclado && s.nomeAppCompacto]} accessibilityRole="header">
+                PDS Coleta
+              </Text>
+            </View>
+          </View>
+
+          <View style={[s.folha, { paddingBottom: margens.bottom + 12 }]}>
+            <View style={s.coluna}>
+              <View style={s.cabecalho}>
+                <Text style={s.titulo}>{modo === 'retorno' ? 'Que bom ter você de volta' : 'Entre para coletar'}</Text>
+                <Text style={s.subtitulo}>
+                  {modo === 'retorno'
+                    ? 'Confirme sua identidade para continuar.'
+                    : 'Use o CPF e a senha do Portal de Dados.'}
+                </Text>
               </View>
 
-              {/* Cartão */}
-              <View style={s.cartao}>
-                {modo === 'retorno' && bio ? (
-                  <>
-                    <View style={s.contaLinha}>
-                      <View style={s.avatar}>
-                        <Text style={s.avatarTexto}>{iniciais(nomeLembrado || 'PDS')}</Text>
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={s.saudacao}>Olá{primeiroNome ? `, ${primeiroNome}` : ''}</Text>
-                        <Text style={s.contaCpf}>{cpfMascarado(cpfDaBiometria())}</Text>
-                      </View>
+              {erro ? <AvisoErro texto={erro} /> : null}
+
+              {modo === 'retorno' && bio ? (
+                <>
+                  <View style={s.conta}>
+                    <View style={s.avatar}>
+                      <Text style={s.avatarTexto}>{iniciais(nomeLembrado || 'PDS')}</Text>
                     </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.contaNome} numberOfLines={1}>{nomeLembrado || 'Conta neste aparelho'}</Text>
+                      <Text style={s.contaCpf}>CPF {cpfMascarado(cpfDaBiometria())}</Text>
+                    </View>
+                  </View>
 
-                    {erro ? <AvisoErro texto={erro} /> : null}
-
-                    <Pressable
-                      onPress={entrarComBiometria}
-                      disabled={carregando}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Entrar com ${bio.nome}`}
-                      style={({ pressed }) => [s.bioGrande, pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] }]}
-                    >
-                      {carregando ? (
-                        <ActivityIndicator color={AZUL} />
-                      ) : (
-                        <>
-                          <View style={s.bioIconeCirculo}>
-                            <IconeBiometria tipo={bio.tipo} tamanho={30} cor={AZUL} />
-                          </View>
-                          <Text style={s.bioGrandeTexto}>Entrar com {bio.nome}</Text>
-                          <Text style={s.bioGrandeSub}>Toque para confirmar sua identidade</Text>
-                        </>
-                      )}
-                    </Pressable>
-
-                    <View style={s.linksLinha}>
-                      <Pressable
+                  <Botao
+                    titulo={`Entrar com ${bio.nome}`}
+                    onPress={entrarComBiometria}
+                    carregando={carregando}
+                    icone={<IconeBiometria tipo={bio.tipo} tamanho={20} cor="#FFFFFF" />}
+                  />
+                  {!carregando ? (
+                    <>
+                      <Botao
+                        titulo="Usar senha"
+                        secundario
                         onPress={() => {
                           setCpf(formatarCpf(cpfDaBiometria()));
                           setModo('senha');
                           setErro('');
                         }}
-                        hitSlop={8}
-                        accessibilityRole="button"
-                      >
-                        <Text style={s.link}>Usar senha</Text>
+                      />
+                      <Pressable onPress={usarOutraConta} style={s.link} accessibilityRole="button">
+                        <Text style={s.linkTexto}>Entrar com outra conta</Text>
                       </Pressable>
-                      <View style={s.linkSeparador} />
-                      <Pressable onPress={usarOutraConta} hitSlop={8} accessibilityRole="button">
-                        <Text style={s.link}>Entrar com outra conta</Text>
-                      </Pressable>
-                    </View>
-                  </>
-                ) : (
-                  <>
-                    <Text style={s.titulo}>{primeiroNome && cpf ? `Bem-vindo de volta, ${primeiroNome}` : 'Entrar'}</Text>
-                    <Text style={s.subtitulo}>Use seu CPF e sua senha de acesso.</Text>
+                    </>
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  <Campo
+                    label="CPF"
+                    valor={cpf}
+                    onChange={(v) => { setCpf(formatarCpf(v)); if (erro) setErro(''); }}
+                    teclado="numeric"
+                    placeholder="000.000.000-00"
+                    textContentType="username"
+                    autoComplete="username"
+                    returnKeyType="next"
+                    onSubmitEditing={() => senhaRef.current?.focus()}
+                    erro={!!erro && digitosCpf(cpf).length !== 11}
+                  />
+                  <Campo
+                    label="Senha"
+                    valor={senha}
+                    onChange={(v) => { setSenha(v); if (erro) setErro(''); }}
+                    secreto
+                    placeholder="Digite sua senha"
+                    autoFocus={!!cpf}
+                    textContentType="password"
+                    autoComplete="password"
+                    returnKeyType="go"
+                    onSubmitEditing={entrarComSenha}
+                    inputRef={senhaRef}
+                    erro={!!erro && digitosCpf(cpf).length === 11 && !senha}
+                  />
 
-                    {erro ? <AvisoErro texto={erro} /> : null}
+                  <Botao titulo="Entrar" onPress={entrarComSenha} carregando={carregando} />
 
-                    <Campo
-                      label="CPF"
-                      icone="person-outline"
-                      valor={cpf}
-                      onChange={(v) => { setCpf(formatarCpf(v)); if (erro) setErro(''); }}
-                      teclado="numeric"
-                      placeholder="000.000.000-00"
-                      autoFocus={!cpf}
-                      textContentType="username"
-                      autoComplete="username"
-                      returnKeyType="next"
-                      onSubmitEditing={() => senhaRef.current?.focus()}
-                      erro={!!erro && digitosCpf(cpf).length !== 11}
+                  {bio?.disponivel && biometriaAtiva() && cpfDaBiometria() && !carregando ? (
+                    <Botao
+                      titulo={`Entrar com ${bio.nome}`}
+                      secundario
+                      onPress={() => { setModo('retorno'); setErro(''); }}
+                      icone={<IconeBiometria tipo={bio.tipo} tamanho={20} cor={colors.texto} />}
                     />
-                    <Campo
-                      label="Senha"
-                      icone="lock-closed-outline"
-                      valor={senha}
-                      onChange={(v) => { setSenha(v); if (erro) setErro(''); }}
-                      secreto
-                      placeholder="Sua senha"
-                      autoFocus={!!cpf}
-                      textContentType="password"
-                      autoComplete="password"
-                      returnKeyType="go"
-                      onSubmitEditing={entrarComSenha}
-                      inputRef={senhaRef}
-                    />
+                  ) : null}
 
-                    <BotaoPrimario titulo="Entrar" onPress={entrarComSenha} carregando={carregando} />
-
-                    {bio?.disponivel && biometriaAtiva() && cpfDaBiometria() ? (
-                      <Pressable
-                        onPress={() => { setModo('retorno'); setErro(''); }}
-                        style={({ pressed }) => [s.bioSecundario, pressed && { backgroundColor: colors.primariaSuave }]}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Entrar com ${bio.nome}`}
-                      >
-                        <IconeBiometria tipo={bio.tipo} tamanho={20} cor={AZUL} />
-                        <Text style={s.bioSecundarioTexto}>Entrar com {bio.nome}</Text>
-                      </Pressable>
-                    ) : null}
-                  </>
-                )}
-              </View>
-
-              {/* Localização */}
-              <View style={s.notas}>
-                <View style={s.nota}>
-                  <Ionicons name="location-outline" size={14} color={colors.textoMudo} />
-                  <Text style={s.notaTexto}>
-                    Ao entrar e ao sincronizar, o app registra a localização do aparelho para
-                    acompanhamento da coleta pela coordenação do projeto.
+                  <Text style={s.ajuda}>
+                    Esqueceu a senha ou ainda não tem acesso? Fale com a coordenação do projeto.
                   </Text>
-                </View>
-              </View>
-            </Animated.View>
-
-            <View>
-              <FaixaInstitucional />
-              <Text style={s.versao}>Versão {VERSAO}</Text>
+                </>
+              )}
             </View>
-          </ScrollView>
-        </SafeAreaView>
+
+            <View style={s.rodape}>
+              <View style={s.nota}>
+                <Ionicons name="location-outline" size={16} color={colors.textoSec} style={{ marginTop: 1 }} />
+                <Text style={s.notaTexto}>
+                  Ao entrar e ao sincronizar, o app registra a localização do aparelho para a
+                  coordenação do projeto.
+                </Text>
+              </View>
+              <View style={s.rodapeLinha}>
+                <Text style={s.rodapeTexto}>APROEST · UFT · PAJE</Text>
+                <Text style={s.rodapeTexto}>Versão {VERSAO}</Text>
+              </View>
+            </View>
+          </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </View>
   );
@@ -483,193 +497,151 @@ export default function LoginScreen() {
 /* ------------------------------------------------------------------ */
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.fundo },
-  hero: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 300,
-    overflow: 'hidden',
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-  },
-  anel: {
-    position: 'absolute',
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-  },
-  scroll: {
-    flexGrow: 1,
-    paddingHorizontal: 20,
-    paddingTop: 28,
-    paddingBottom: 12,
-    justifyContent: 'space-between',
-  },
-  conteudo: { width: '100%', maxWidth: 420, alignSelf: 'center' },
-
-  marca: { alignItems: 'center', marginBottom: 24 },
-  marcaSelo: {
-    width: 52,
-    height: 52,
-    borderRadius: 14,
-    backgroundColor: '#FFFFFF',
+  root: { flex: 1, backgroundColor: cena.fundo },
+  topo: { flex: 1, justifyContent: 'space-between', paddingHorizontal: 24, paddingBottom: 38 },
+  /** Placa de vidro: desfoca a lavoura e escurece o bastante para o texto. */
+  placa: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-    shadowColor: '#000814',
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 6,
+    gap: 8,
+    paddingVertical: 6,
+    paddingLeft: 6,
+    paddingRight: 11,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.28)',
+    overflow: 'hidden',
   },
-  marcaNome: { fontFamily: fonts.uiSemi, fontSize: 22, lineHeight: 28, color: '#FFFFFF', letterSpacing: 0.2 },
-  marcaSub: { fontFamily: fonts.ui, fontSize: 13, color: 'rgba(255,255,255,0.78)', marginTop: 2 },
+  placaFundo: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(8,22,92,0.66)' },
+  placaTitulo: { fontFamily: fonts.uiSemi, fontSize: 12, lineHeight: 15, color: '#FFFFFF' },
+  placaSub: { fontFamily: fonts.ui, fontSize: 11, lineHeight: 13, color: 'rgba(255,255,255,0.86)' },
+  nomeApp: {
+    fontFamily: fonts.uiSemi,
+    fontSize: 38,
+    lineHeight: 44,
+    letterSpacing: -0.8,
+    color: '#FFFFFF',
+  },
+  nomeAppCompacto: { fontSize: 24, lineHeight: 30, letterSpacing: -0.4 },
 
-  cartao: {
+  /** Folha branca que sobe por cima da lavoura. */
+  folha: {
+    flexGrow: 1,
+    justifyContent: 'space-between',
+    marginTop: -22,
+    paddingHorizontal: 24,
+    paddingTop: 24,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
     backgroundColor: colors.superficie,
-    borderRadius: 16,
-    padding: 20,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(15,23,42,0.06)',
-    shadowColor: '#0B1B4D',
-    shadowOpacity: 0.12,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 8,
   },
-  titulo: { fontFamily: fonts.uiSemi, fontSize: 20, lineHeight: 26, color: colors.texto },
-  subtitulo: { fontFamily: fonts.ui, fontSize: 13, color: colors.textoMudo, marginTop: 4, marginBottom: 18 },
+  coluna: { width: '100%', maxWidth: 440, alignSelf: 'center' },
+
+  cabecalho: { marginBottom: 20 },
+  titulo: { fontFamily: fonts.uiSemi, fontSize: 21, lineHeight: 28, letterSpacing: -0.2, color: colors.texto },
+  subtitulo: { fontFamily: fonts.ui, fontSize: 14, lineHeight: 20, color: colors.textoSec, marginTop: 2 },
 
   campo: { marginBottom: 14 },
-  campoLabel: { fontFamily: fonts.uiMedium, fontSize: 12, color: colors.textoSec, marginBottom: 6 },
+  campoLabel: { fontFamily: fonts.uiMedium, fontSize: 14, lineHeight: 20, color: colors.texto, marginBottom: 6 },
   campoCaixa: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    minHeight: 50,
-    paddingHorizontal: 14,
-    borderRadius: 10,
+    height: 48,
+    borderRadius: radius.sm,
     borderWidth: 1,
-    borderColor: colors.bordaSutil,
-    backgroundColor: '#FBFCFE',
+    borderColor: colors.borda,
+    borderBottomColor: colors.textoMudo,
+    backgroundColor: colors.superficie,
+    overflow: 'hidden',
   },
-  campoCaixaFoco: {
-    borderColor: AZUL,
-    backgroundColor: '#FFFFFF',
-    shadowColor: AZUL,
-    shadowOpacity: 0.14,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 0 },
+  campoCaixaFoco: { borderBottomColor: colors.primaria },
+  campoCaixaErro: { borderColor: colors.perigo, borderBottomColor: colors.perigo },
+  campoRealce: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 1,
+    backgroundColor: colors.primaria,
   },
-  campoCaixaErro: { borderColor: colors.perigo },
   campoInput: {
     flex: 1,
+    height: '100%',
+    paddingHorizontal: 12,
+    paddingVertical: 0,
     fontFamily: fonts.ui,
     fontSize: 16,
     color: colors.texto,
-    paddingVertical: Platform.OS === 'ios' ? 12 : 8,
     ...SEM_CONTORNO_WEB,
   },
+  campoAcao: { width: 48, height: '100%', alignItems: 'center', justifyContent: 'center' },
 
-  primario: {
-    marginTop: 6,
-    minHeight: 50,
-    borderRadius: 10,
-    backgroundColor: AZUL,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    shadowColor: AZUL,
-    shadowOpacity: 0.28,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
-  },
-  primarioPressionado: { backgroundColor: colors.primariaAtiva, transform: [{ scale: 0.99 }] },
-  primarioTexto: { fontFamily: fonts.uiSemi, fontSize: 15, color: '#FFFFFF', letterSpacing: 0.2 },
-
-  bioSecundario: {
-    marginTop: 10,
-    minHeight: 48,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.primariaBorda,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  bioSecundarioTexto: { fontFamily: fonts.uiSemi, fontSize: 14, color: AZUL },
-
-  contaLinha: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18 },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.primariaSuave,
-    borderWidth: 1,
-    borderColor: colors.primariaBorda,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarTexto: { fontFamily: fonts.uiSemi, fontSize: 15, color: AZUL },
-  saudacao: { fontFamily: fonts.uiSemi, fontSize: 18, lineHeight: 24, color: colors.texto },
-  contaCpf: { fontFamily: fonts.ui, fontSize: 13, color: colors.textoMudo, marginTop: 1, letterSpacing: 0.4 },
-
-  bioGrande: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 22,
-    borderRadius: 14,
-    backgroundColor: '#F6F8FF',
-    borderWidth: 1,
-    borderColor: colors.primariaBorda,
-    minHeight: 150,
-  },
-  bioIconeCirculo: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
+  botao: {
+    height: 48,
     marginBottom: 12,
-    borderWidth: 1,
-    borderColor: colors.primariaBorda,
-  },
-  bioGrandeTexto: { fontFamily: fonts.uiSemi, fontSize: 16, color: AZUL },
-  bioGrandeSub: { fontFamily: fonts.ui, fontSize: 12, color: colors.textoMudo, marginTop: 3 },
-
-  linksLinha: {
+    borderRadius: radius.sm,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 14,
-    marginTop: 16,
+    gap: 10,
   },
-  link: { fontFamily: fonts.uiSemi, fontSize: 13, color: AZUL },
-  linkSeparador: { width: 1, height: 14, backgroundColor: colors.borda },
+  botaoPrimario: { marginTop: 6, backgroundColor: colors.primaria },
+  botaoSecundario: { borderWidth: 1, borderColor: colors.borda, backgroundColor: colors.superficie },
+  botaoTexto: { fontFamily: fonts.uiSemi, fontSize: 16, color: '#FFFFFF' },
+
+  link: { height: 44, alignItems: 'center', justifyContent: 'center' },
+  linkTexto: { fontFamily: fonts.uiMedium, fontSize: 14, color: colors.primaria },
+  ajuda: { marginTop: 4, fontFamily: fonts.ui, fontSize: 13, lineHeight: 19, color: colors.textoSec },
+
+  conta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.bordaSutil,
+    backgroundColor: colors.fundo,
+  },
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.primaria,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarTexto: { fontFamily: fonts.uiSemi, fontSize: 14, color: '#FFFFFF' },
+  contaNome: { fontFamily: fonts.uiSemi, fontSize: 15, lineHeight: 21, color: colors.texto },
+  contaCpf: { fontFamily: fonts.ui, fontSize: 13, lineHeight: 18, color: colors.textoSec },
 
   erro: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 8,
-    backgroundColor: colors.perigoSuave,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#F5C2C2',
+    gap: 10,
+    marginBottom: 18,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    marginBottom: 14,
+    borderRadius: radius.sm,
+    backgroundColor: colors.perigoSuave,
   },
-  erroTexto: { flex: 1, fontFamily: fonts.uiMedium, fontSize: 13, lineHeight: 18, color: colors.perigo },
+  erroTexto: { flex: 1, fontFamily: fonts.ui, fontSize: 14, lineHeight: 19, color: colors.perigo },
 
-  notas: { marginTop: 18, gap: 8, paddingHorizontal: 4 },
-  nota: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
-  notaTexto: { flex: 1, fontFamily: fonts.ui, fontSize: 11, lineHeight: 16, color: colors.textoMudo },
-
-  versao: { fontFamily: fonts.ui, fontSize: 10, color: colors.textoDesab, textAlign: 'center', marginTop: 2 },
+  rodape: {
+    width: '100%',
+    maxWidth: 440,
+    alignSelf: 'center',
+    marginTop: 24,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: colors.bordaSutil,
+    gap: 12,
+  },
+  nota: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  notaTexto: { flex: 1, fontFamily: fonts.ui, fontSize: 12, lineHeight: 17, color: colors.textoSec },
+  rodapeLinha: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
+  rodapeTexto: { fontFamily: fonts.uiMedium, fontSize: 12, lineHeight: 16, color: colors.textoSec },
 });

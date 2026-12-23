@@ -89,6 +89,24 @@ export const colors = {
   },
 } as const;
 
+/** Lavoura vista de cima: login, abertura e ícone. */
+export const cena = {
+  fundo: '#0A1C6E',
+  talhaoA: '#0C2280',
+  talhaoB: '#0E2890',
+  talhaoC: '#0B2A78',
+  margem: '#0B3A7A',
+  rio: '#4C86F5',
+  pivo: '#1536B0',
+  pivoPrincipal: '#1A40D6',
+  azulMedio: '#2350E0',
+  azulClaro: '#3565F0',
+  verdeEscuro: '#1F7A4C',
+  verde: '#6FCF3C',
+  trilha: 'rgba(255,255,255,0.22)',
+  braco: '#FFFFFF',
+} as const;
+
 export const fonts = {
   ui: 'IBMPlexSans_400Regular',
   uiMedium: 'IBMPlexSans_500Medium',

@@ -13,7 +13,7 @@ import { Montserrat_800ExtraBold } from '@expo-google-fonts/montserrat';
 import Navegacao from '@/navigation';
 import { initStorage } from '@/storage/prefs';
 import { useSyncStore } from '@/store/useSyncStore';
-import { colors } from '@/theme';
+import { cena, colors } from '@/theme';
 
 export default function App() {
   const [pronto, setPronto] = useState(false);
@@ -44,8 +44,8 @@ export default function App() {
 
   if (!pronto || !fontsLoaded) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.papel }}>
-        <ActivityIndicator color={colors.folha} size="large" />
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: cena.fundo }}>
+        <ActivityIndicator color="#FFFFFF" size="large" />
       </View>
     );
   }

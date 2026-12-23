@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="PDS Coleta">
+  <circle cx="32" cy="32" r="30" fill="#1F48E0"/>
+  <path d="M32 32L57.98 47.00A30 30 0 0 1 12.72 54.98Z" fill="#4B78F7"/>
+  <path d="M32 32L3.81 21.74A30 30 0 0 1 54.29 11.93Z" fill="#6FCF3C"/>
+  <circle cx="32" cy="32" r="20" stroke="#FFFFFF" stroke-opacity=".35" stroke-width="1.4"/>
+  <path d="M32 32L54.29 11.93" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="32" cy="32" r="6" fill="#FFFFFF"/>
+</svg>

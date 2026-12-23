@@ -1,33 +1,29 @@
-# Marca Agro Coleta
+# Marca do PDS Coleta
 
-Arquivos oficiais em `docs/brand/`:
+O símbolo é um pivô central de irrigação visto de cima: o braço branco gira e deixa
+a área irrigada em verde. No login, o mesmo pivô aparece animado na lavoura
+(`src/components/CampoIrrigado.tsx`).
 
 | Arquivo | Uso |
 |---------|-----|
-| `icone-agro-coleta.svg` | Ícone oficial (app / favicon) |
-| `logo-agro-coleta.svg` | Logo completa (fundo claro) |
-| `logo-agro-coleta-negativa.svg` | Logo completa (fundo escuro) |
+| `simbolo-pds.svg` | Símbolo oficial (ícone, abertura e favicon) |
+| `simbolo-pds-mono.svg` | Uma cor só (ícone temático do Android) |
 
-## Ícone
+## Cores
 
-Database estilizada em cantos arredondados (`rx=14`), cores:
+- fundo `#0A1C6E`
+- azul do pivô `#1F48E0` e `#4B78F7`
+- verde irrigado `#6FCF3C`
+- branco `#FFFFFF`
 
-- fundo `#163528`
-- corpo `#3f7d3c`
-- topo `#8fd16a`
-- traços `#c8e6a0`
+Botões e links do app continuam no azul do portal, `#0F33D5`.
 
-## Tipografia da logo
+## Imagens geradas
 
-| Elemento | Fonte | Peso | Tracking |
-|----------|-------|------|----------|
-| Agro Coleta (nome) | Space Grotesk | 700 | -0.045em |
-| Coleta de dados offline | Manrope | 500 | 0.02em |
+`npm run marca` recria os ícones, a abertura e o favicon em `assets/`, a partir dos SVGs de
+`assets/brand/`. O tamanho e o fundo da abertura ficam no `app.json`.
 
-- [Space Grotesk](https://fonts.google.com/specimen/Space+Grotesk)
-- [Manrope](https://fonts.google.com/specimen/Manrope)
+## Marca anterior
 
-No app: `src/components/BrandMark.tsx` (`BrandIcon` / `BrandLogo`).
-
-Rasterizados em `assets/`: `icon.png`, `adaptive-icon.png`, `favicon.png`, `splash.png` (fundo `#163528`).
-Cópias SVG também em `assets/brand/`.
+Os arquivos `icone-agro-coleta`, `logo-agro-coleta*` e `gota-pin*` são da identidade
+Agro Coleta e não são mais usados.
