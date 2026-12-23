@@ -5,28 +5,15 @@ e respostas legíveis (rótulos das opções, linhas de matriz, coordenadas). Pe
 ocultas pelas regras condicionais não aparecem. Fotos concluídas são incorporadas.
 """
 
-import logging
 from collections.abc import Callable
 from datetime import datetime
 from io import BytesIO
 from typing import Any
 from xml.sax.saxutils import escape
-from zoneinfo import ZoneInfo
 
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_LEFT
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.platypus import (
-    Image,
-    KeepTogether,
-    Paragraph,
-    SimpleDocTemplate,
-    Spacer,
-    Table,
-    TableStyle,
-)
+from reportlab.platypus import Image, Paragraph, Spacer, Table, TableStyle
 
 from app.core.enums import StatusAtivoInativoBloqueado, StatusEnvioAnexo, TipoMidia
 from app.modules.coleta.formulario.estrutura import (
@@ -37,96 +24,33 @@ from app.modules.coleta.formulario.estrutura import (
 from app.modules.coleta.formulario.validador import avaliar_condicoes
 
 from .model import Coleta, ColetaAnexo
+from .pdf_layout import (
+    COR_BORDA,
+    ESTILOS,
+    LARGURA_UTIL,
+    data_hora,
+    faixa_secao,
+    grade_identificacao,
+    montar_documento,
+    paragrafo,
+    sigla_formulario,
+)
+from .pdf_mapa import QuadroMapa
 
-logger = logging.getLogger(__name__)
-
-FUSO = ZoneInfo("America/Sao_Paulo")
-LARGURA_UTIL = A4[0] - 30 * mm
-COR_PRIMARIA = colors.HexColor("#1f4e3d")
-COR_SUAVE = colors.HexColor("#eef3f0")
 VAZIO = "Não respondida"
 
+LARGURA_PERGUNTA = LARGURA_UTIL * 0.47
+LARGURA_RESPOSTA = LARGURA_UTIL - LARGURA_PERGUNTA
+FOTOS_POR_LINHA = 3
+LADO_MAPA = 40 * mm
+
 CarregarArquivo = Callable[[ColetaAnexo], bytes | None]
-
-
-# ============================================================
-# ESTILOS
-# ============================================================
-
-
-def _estilos() -> dict[str, ParagraphStyle]:
-    base = getSampleStyleSheet()
-    return {
-        "titulo": ParagraphStyle(
-            "titulo",
-            parent=base["Title"],
-            fontSize=15,
-            leading=19,
-            textColor=COR_PRIMARIA,
-            alignment=TA_LEFT,
-            spaceAfter=2 * mm,
-        ),
-        "subtitulo": ParagraphStyle(
-            "subtitulo",
-            parent=base["Normal"],
-            fontSize=9,
-            textColor=colors.grey,
-        ),
-        "secao": ParagraphStyle(
-            "secao",
-            parent=base["Heading2"],
-            fontSize=11.5,
-            leading=14,
-            textColor=COR_PRIMARIA,
-            spaceBefore=5 * mm,
-            spaceAfter=2 * mm,
-        ),
-        "secao_desc": ParagraphStyle(
-            "secao_desc",
-            parent=base["Normal"],
-            fontSize=8.5,
-            textColor=colors.grey,
-            spaceAfter=2 * mm,
-        ),
-        "pergunta": ParagraphStyle(
-            "pergunta",
-            parent=base["Normal"],
-            fontSize=9,
-            leading=11.5,
-            fontName="Helvetica-Bold",
-        ),
-        "resposta": ParagraphStyle(
-            "resposta",
-            parent=base["Normal"],
-            fontSize=9.5,
-            leading=12.5,
-        ),
-        "vazio": ParagraphStyle(
-            "vazio",
-            parent=base["Normal"],
-            fontSize=9,
-            textColor=colors.grey,
-            fontName="Helvetica-Oblique",
-        ),
-        "rotulo": ParagraphStyle(
-            "rotulo",
-            parent=base["Normal"],
-            fontSize=8,
-            textColor=colors.grey,
-        ),
-        "valor": ParagraphStyle("valor", parent=base["Normal"], fontSize=9.5),
-    }
+CarregarMapa = Callable[[float, float], bytes | None]
 
 
 # ============================================================
 # FORMATAÇÃO DAS RESPOSTAS
 # ============================================================
-
-
-def _data_hora(valor: datetime | None) -> str:
-    if valor is None:
-        return "—"
-    return valor.astimezone(FUSO).strftime("%d/%m/%Y %H:%M")
 
 
 def _vazio(valor: Any) -> bool:
@@ -159,10 +83,18 @@ def _temporal(tipo: str, valor: str) -> str:
         if tipo == TipoPergunta.DATA:
             return datetime.fromisoformat(valor).strftime("%d/%m/%Y")
         if tipo == TipoPergunta.DATA_HORA:
-            return _data_hora(datetime.fromisoformat(valor.replace("Z", "+00:00")))
+            return data_hora(datetime.fromisoformat(valor.replace("Z", "+00:00")))
     except ValueError:
         pass
     return valor
+
+
+def _coordenadas(latitude: Any, longitude: Any, precisao: Any = None) -> str:
+    try:
+        texto = f"{float(latitude):.6f}, {float(longitude):.6f}"
+        return f"{texto} (±{float(precisao):.0f} m)" if precisao else texto
+    except (TypeError, ValueError):
+        return f"{latitude}, {longitude}"
 
 
 def formatar_resposta(pergunta: dict, valor: Any) -> str:
@@ -187,10 +119,8 @@ def formatar_resposta(pergunta: dict, valor: Any) -> str:
         return "; ".join(_escolha(pergunta, item) for item in itens)
 
     if tipo == TipoPergunta.GPS and isinstance(valor, dict):
-        lat, lon = valor.get("latitude"), valor.get("longitude")
         precisao = valor.get("precisao_m") or valor.get("precisao") or valor.get("accuracy")
-        texto = f"Lat {lat}, Lon {lon}"
-        return f"{texto} (±{precisao} m)" if precisao else texto
+        return _coordenadas(valor.get("latitude"), valor.get("longitude"), precisao)
 
     if isinstance(valor, list | dict):
         return ", ".join(str(v) for v in (valor if isinstance(valor, list) else valor.values()))
@@ -198,34 +128,31 @@ def formatar_resposta(pergunta: dict, valor: Any) -> str:
     return str(valor)
 
 
-def _matriz(pergunta: dict, valor: dict, estilos: dict) -> Table:
-    colunas = {o["valor"]: o["rotulo"] for o in pergunta.get("opcoes", [])}
-    linhas = [
-        [
-            Paragraph("<b>Item</b>", estilos["resposta"]),
-            Paragraph("<b>Resposta</b>", estilos["resposta"]),
-        ]
-    ]
+# ============================================================
+# CÉLULAS DE RESPOSTA
+# ============================================================
 
+
+def _matriz(pergunta: dict, valor: dict) -> Table | Paragraph:
+    colunas = {o["valor"]: o["rotulo"] for o in pergunta.get("opcoes", [])}
+    linhas = []
     for linha in pergunta.get("linhas", []):
         resposta = valor.get(linha["codigo"])
         marcadas = resposta if isinstance(resposta, list) else [resposta]
         texto = "; ".join(colunas.get(m, str(m)) for m in marcadas if m is not None) or "—"
-        linhas.append(
-            [
-                Paragraph(escape(linha["rotulo"]), estilos["resposta"]),
-                Paragraph(escape(texto), estilos["resposta"]),
-            ]
-        )
+        linhas.append([paragrafo(linha["rotulo"], "pergunta"), paragrafo(texto, "resposta")])
+    if not linhas:
+        return paragrafo(formatar_resposta({}, valor), "resposta")
 
-    tabela = Table(linhas, colWidths=[LARGURA_UTIL * 0.55, LARGURA_UTIL * 0.45])
+    tabela = Table(linhas, colWidths=[LARGURA_RESPOSTA * 0.56, LARGURA_RESPOSTA * 0.44 - 8])
     tabela.setStyle(
         TableStyle(
             [
-                ("BACKGROUND", (0, 0), (-1, 0), COR_SUAVE),
-                ("GRID", (0, 0), (-1, -1), 0.3, colors.lightgrey),
+                ("LINEBELOW", (0, 0), (-1, -2), 0.3, COR_BORDA),
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("TOPPADDING", (0, 0), (-1, -1), 2),
+                ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                ("TOPPADDING", (0, 0), (-1, -1), 1),
                 ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
             ]
         )
@@ -236,10 +163,10 @@ def _matriz(pergunta: dict, valor: dict, estilos: dict) -> Table:
 def _imagem(conteudo: bytes) -> Image | None:
     try:
         imagem = Image(BytesIO(conteudo))
+        largura_max, altura_max = LARGURA_UTIL / FOTOS_POR_LINHA - 10, 60 * mm
+        escala = min(largura_max / imagem.imageWidth, altura_max / imagem.imageHeight, 1)
     except Exception:  # noqa: BLE001 - arquivo corrompido não impede o PDF
         return None
-    largura_max, altura_max = LARGURA_UTIL * 0.6, 90 * mm
-    escala = min(largura_max / imagem.imageWidth, altura_max / imagem.imageHeight, 1)
     imagem.drawWidth = imagem.imageWidth * escala
     imagem.drawHeight = imagem.imageHeight * escala
     imagem.hAlign = "LEFT"
@@ -250,29 +177,56 @@ def _midia(
     valor: Any,
     anexos: dict[str, ColetaAnexo],
     carregar_arquivo: CarregarArquivo,
-    estilos: dict,
-) -> list:
-    elementos: list = []
+) -> tuple[list[Paragraph], list[list]]:
+    """Separa o que vira texto (áudio, vídeo, pendências) das fotos com legenda."""
+    textos: list[Paragraph] = []
+    fotos: list[list] = []
     for uuid in valor if isinstance(valor, list) else [valor]:
         anexo = anexos.get(uuid) if isinstance(uuid, str) else None
         if anexo is None:
-            elementos.append(Paragraph("Anexo não recebido.", estilos["vazio"]))
+            textos.append(paragrafo("Anexo não recebido", "vazio"))
             continue
 
-        nome = escape(anexo.NO_ARQUIVO or anexo.DS_CLIENT_UUID)
+        nome = anexo.NO_ARQUIVO or anexo.DS_CLIENT_UUID
         if anexo.CO_ST_ENVIO != StatusEnvioAnexo.CONCLUIDO:
-            elementos.append(Paragraph(f"{nome} (arquivo pendente de envio)", estilos["vazio"]))
+            textos.append(paragrafo(f"{nome} (pendente de envio)", "vazio"))
             continue
 
         if anexo.CO_TP_MIDIA == TipoMidia.FOTO:
             conteudo = carregar_arquivo(anexo)
             imagem = _imagem(conteudo) if conteudo else None
             if imagem is not None:
-                elementos.append(imagem)
+                fotos.append([imagem, Spacer(1, 1 * mm), paragrafo(nome, "nota")])
                 continue
 
-        elementos.append(Paragraph(f"Arquivo: {nome}", estilos["resposta"]))
-    return elementos
+        textos.append(paragrafo(nome, "resposta"))
+
+    if fotos:
+        total = f"{len(fotos)} foto" + ("s" if len(fotos) > 1 else "")
+        textos.insert(0, paragrafo(total, "resposta"))
+    return textos, fotos
+
+
+def _fileiras_de_fotos(fotos: list[list]) -> list[Table]:
+    """Uma tabela por fileira, para a quebra de página cair entre elas."""
+    fileiras = []
+    for i in range(0, len(fotos), FOTOS_POR_LINHA):
+        celulas: list = fotos[i : i + FOTOS_POR_LINHA]
+        celulas += [""] * (FOTOS_POR_LINHA - len(celulas))
+        tabela = Table([celulas], colWidths=[(LARGURA_UTIL - 6) / FOTOS_POR_LINHA] * len(celulas))
+        tabela.setStyle(
+            TableStyle(
+                [
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+                    ("TOPPADDING", (0, 0), (-1, -1), 1),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+                ]
+            )
+        )
+        fileiras.append(tabela)
+    return fileiras
 
 
 # ============================================================
@@ -280,54 +234,169 @@ def _midia(
 # ============================================================
 
 
-def _cabecalho(coleta: Coleta, estilos: dict) -> list:
-    estrutura = coleta.formulario_versao.DS_ESTRUTURA
-    nome = coleta.formulario_versao.formulario.NO_FORMULARIO
+def _municipio(perguntas: list[dict], respostas: dict) -> str:
+    """Município da coleta, quando o formulário pergunta por um."""
+    for pergunta in perguntas:
+        valor = respostas.get(pergunta["codigo"])
+        if (
+            "municipio" in pergunta["codigo"]
+            and pergunta.get("tipo") == TipoPergunta.SELECAO_UNICA
+            and not _vazio(valor)
+        ):
+            return formatar_resposta(pergunta, valor)
+    return "—"
 
-    coordenadas = "—"
+
+def _ponto(
+    coleta: Coleta, perguntas: list[dict], respostas: dict
+) -> tuple[float, float, Any] | None:
+    """Local da coleta; sem ele, a primeira resposta de GPS do formulário."""
     if coleta.NU_LATITUDE is not None and coleta.NU_LONGITUDE is not None:
-        coordenadas = f"{coleta.NU_LATITUDE:.6f}, {coleta.NU_LONGITUDE:.6f}"
-        if coleta.NU_PRECISAO_GPS is not None:
-            coordenadas += f" (±{coleta.NU_PRECISAO_GPS:.0f} m)"
+        return float(coleta.NU_LATITUDE), float(coleta.NU_LONGITUDE), coleta.NU_PRECISAO_GPS
+    for pergunta in perguntas:
+        valor = respostas.get(pergunta["codigo"])
+        if pergunta.get("tipo") == TipoPergunta.GPS and isinstance(valor, dict):
+            try:
+                return float(valor["latitude"]), float(valor["longitude"]), valor.get("precisao_m")
+            except (KeyError, TypeError, ValueError):
+                continue
+    return None
 
-    campos = [
-        ("Coleta", f"#{coleta.CO_SEQ_COLETA}"),
-        ("Formulário", f"{coleta.DS_CODIGO_FORMULARIO} · versão {coleta.NU_VERSAO_FORMULARIO}"),
-        ("Coletor", coleta.usuario.no_nome if coleta.usuario else "—"),
-        ("Dispositivo", coleta.DS_DISPOSITIVO),
-        ("Data da coleta", _data_hora(coleta.DT_COLETA)),
-        ("Sincronização", _data_hora(coleta.DT_SINCRONIZACAO)),
-        ("Coordenadas", coordenadas),
-        ("Identificador", coleta.DS_CLIENT_UUID),
-    ]
-    celulas = [
-        [
-            [Paragraph(rotulo, estilos["rotulo"]), Paragraph(escape(str(valor)), estilos["valor"])]
-            for rotulo, valor in campos[i : i + 2]
+
+def _cabecalho(
+    coleta: Coleta,
+    perguntas: list[dict],
+    respostas: dict,
+    carregar_mapa: CarregarMapa | None,
+) -> list:
+    """Título e identificação, com o mapa quadrado à esquerda quando há localização."""
+    ponto = _ponto(coleta, perguntas, respostas)
+    coordenadas: str | Paragraph = "—"
+    mapa = None
+    if ponto:
+        latitude, longitude, precisao = ponto
+        endereco = f"https://www.google.com/maps?q={latitude},{longitude}"
+        texto = _coordenadas(latitude, longitude, precisao)
+        coordenadas = Paragraph(
+            f'<link href="{escape(endereco)}" color="#0F33D5">{escape(texto)}</link>',
+            ESTILOS["valor"],
+        )
+        mapa = carregar_mapa(latitude, longitude) if carregar_mapa else None
+
+    respondidas = sum(not _vazio(respostas.get(p["codigo"])) for p in perguntas)
+    coletor = ("Coletor", coleta.usuario.no_nome if coleta.usuario else "—")
+    data = ("Data da coleta", data_hora(coleta.DT_COLETA))
+    municipio = ("Município", _municipio(perguntas, respostas))
+    total = ("Respostas", f"{respondidas} de {len(perguntas)}")
+    dispositivo = ("Dispositivo", coleta.DS_DISPOSITIVO)
+    sincronizada = ("Sincronizada em", data_hora(coleta.DT_SINCRONIZACAO))
+    local = ("Coordenadas", coordenadas)
+    formulario = ("Formulário", f"{coleta.DS_CODIGO_FORMULARIO} · v{coleta.NU_VERSAO_FORMULARIO}")
+    titulo = paragrafo(coleta.formulario_versao.formulario.NO_FORMULARIO, "titulo")
+
+    if mapa is None:
+        campos = [coletor, data, municipio, total, dispositivo, sincronizada, local, formulario]
+        return [
+            titulo,
+            Spacer(1, 2.5 * mm),
+            grade_identificacao(campos, (0.24, 0.17, 0.29, 0.30)),
         ]
-        for i in range(0, len(campos), 2)
-    ]
-    tabela = Table(celulas, colWidths=[LARGURA_UTIL / 2] * 2)
-    tabela.setStyle(
+
+    # Mapa e tabela lado a lado, com a mesma altura.
+    vao = 3 * mm
+    largura = LARGURA_UTIL - LADO_MAPA - vao
+    campos = [coletor, data, municipio, sincronizada, local, total, formulario, dispositivo]
+    quadro = Table(
+        [
+            [
+                QuadroMapa(mapa, ponto[0], LADO_MAPA),
+                grade_identificacao(campos, (0.58, 0.42), largura, LADO_MAPA),
+            ]
+        ],
+        colWidths=[LADO_MAPA + vao, largura],
+    )
+    quadro.setStyle(
         TableStyle(
             [
-                ("BACKGROUND", (0, 0), (-1, -1), COR_SUAVE),
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("TOPPADDING", (0, 0), (-1, -1), 4),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                ("TOPPADDING", (0, 0), (-1, -1), 0),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
             ]
         )
     )
-
-    elementos = [Paragraph(escape(nome), estilos["titulo"])]
-    if estrutura.get("categoria"):
-        elementos.append(Paragraph(escape(estrutura["categoria"]), estilos["subtitulo"]))
-    elementos += [Spacer(1, 3 * mm), tabela]
-    return elementos
+    return [titulo, Spacer(1, 2.5 * mm), quadro]
 
 
-def gerar_pdf_coleta(coleta: Coleta, carregar_arquivo: CarregarArquivo) -> bytes:
-    estilos = _estilos()
+def _secao(
+    secao: dict,
+    perguntas: list[dict],
+    respostas: dict,
+    anexos: dict[str, ColetaAnexo],
+    carregar_arquivo: CarregarArquivo,
+) -> Table:
+    respondidas = sum(not _vazio(respostas.get(p["codigo"])) for p in perguntas)
+    contagem = f"{respondidas} de {len(perguntas)} respondidas"
+    linhas: list[list] = [[faixa_secao(secao.get("titulo") or "", contagem), ""]]
+    estilo: list[tuple] = [
+        ("SPAN", (0, 0), (1, 0)),
+        ("TOPPADDING", (0, 0), (-1, 0), 0),
+        ("BOTTOMPADDING", (0, 0), (-1, 0), 0),
+        ("VALIGN", (0, 1), (-1, -1), "TOP"),
+        ("LINEBELOW", (0, 1), (-1, -1), 0.4, COR_BORDA),
+        ("LEFTPADDING", (0, 0), (0, -1), 0),
+        ("LEFTPADDING", (1, 0), (1, -1), 4),
+        ("RIGHTPADDING", (0, 0), (-1, 0), 0),
+        ("RIGHTPADDING", (0, 1), (-1, -1), 4),
+        ("TOPPADDING", (0, 1), (-1, -1), 2),
+        ("BOTTOMPADDING", (0, 1), (-1, -1), 2.8),
+    ]
+
+    def ocupar_linha(conteudo: Any) -> None:
+        linhas.append([conteudo, ""])
+        estilo.append(("SPAN", (0, len(linhas) - 1), (1, len(linhas) - 1)))
+
+    if secao.get("descricao"):
+        ocupar_linha(paragrafo(secao["descricao"], "nota"))
+
+    # A faixa nunca fica sozinha no fim da página: segue com a primeira pergunta.
+    estilo.append(("NOSPLIT", (0, 0), (-1, len(linhas))))
+
+    for pergunta in perguntas:
+        valor = respostas.get(pergunta["codigo"])
+        fotos: list[list] = []
+
+        if _vazio(valor):
+            resposta: Any = paragrafo(VAZIO, "vazio")
+        elif pergunta.get("tipo") == TipoPergunta.MATRIZ and isinstance(valor, dict):
+            resposta = _matriz(pergunta, valor)
+        elif pergunta.get("tipo") in TIPOS_MIDIA:
+            resposta, fotos = _midia(valor, anexos, carregar_arquivo)
+        else:
+            resposta = paragrafo(formatar_resposta(pergunta, valor), "resposta")
+
+        rotulo = pergunta.get("rotulo") or pergunta["codigo"]
+        linhas.append([paragrafo(rotulo, "pergunta"), resposta])
+        for fileira in _fileiras_de_fotos(fotos):
+            anterior = len(linhas) - 1
+            estilo.append(("LINEBELOW", (0, anterior), (-1, anterior), 0.4, colors.white))
+            estilo.append(("NOSPLIT", (0, anterior), (-1, anterior + 1)))
+            ocupar_linha(fileira)
+
+    # splitInRow: um texto maior que a página inteira ainda precisa caber no documento.
+    tabela = Table(
+        linhas, colWidths=[LARGURA_PERGUNTA, LARGURA_RESPOSTA], repeatRows=1, splitInRow=1
+    )
+    tabela.setStyle(TableStyle(estilo))
+    return tabela
+
+
+def gerar_pdf_coleta(
+    coleta: Coleta,
+    carregar_arquivo: CarregarArquivo,
+    carregar_mapa: CarregarMapa | None = None,
+) -> bytes:
     estrutura = coleta.formulario_versao.DS_ESTRUTURA
     respostas = coleta.DS_RESPOSTAS or {}
     visibilidade = avaliar_condicoes(estrutura, respostas)
@@ -337,64 +406,34 @@ def gerar_pdf_coleta(coleta: Coleta, carregar_arquivo: CarregarArquivo) -> bytes
         if anexo.ST_REGISTRO_ATIVO == StatusAtivoInativoBloqueado.ATIVO
     }
 
-    elementos = _cabecalho(coleta, estilos)
-
+    secoes = []
     for secao in estrutura.get("secoes", []):
         visiveis = [
             p
             for p in secao.get("perguntas", [])
             if visibilidade.get(p["codigo"]) is None or visibilidade[p["codigo"]].visivel
         ]
-        if not visiveis:
-            continue
+        if visiveis:
+            secoes.append((secao, visiveis))
 
-        elementos.append(Paragraph(escape(secao.get("titulo") or ""), estilos["secao"]))
-        if secao.get("descricao"):
-            elementos.append(Paragraph(escape(secao["descricao"]), estilos["secao_desc"]))
+    elementos = _cabecalho(
+        coleta, [p for _, itens in secoes for p in itens], respostas, carregar_mapa
+    )
+    for secao, visiveis in secoes:
+        elementos += [
+            Spacer(1, 2.5 * mm),
+            _secao(secao, visiveis, respostas, anexos, carregar_arquivo),
+        ]
 
-        for pergunta in visiveis:
-            valor = respostas.get(pergunta["codigo"])
-            bloco: list = [
-                Paragraph(escape(pergunta.get("rotulo") or pergunta["codigo"]), estilos["pergunta"])
-            ]
-
-            if _vazio(valor):
-                bloco.append(Paragraph(VAZIO, estilos["vazio"]))
-            elif pergunta.get("tipo") == TipoPergunta.MATRIZ and isinstance(valor, dict):
-                bloco.append(_matriz(pergunta, valor, estilos))
-            elif pergunta.get("tipo") in TIPOS_MIDIA:
-                bloco += _midia(valor, anexos, carregar_arquivo, estilos)
-            else:
-                texto = escape(formatar_resposta(pergunta, valor)).replace("\n", "<br/>")
-                bloco.append(Paragraph(texto, estilos["resposta"]))
-
-            bloco.append(Spacer(1, 2.5 * mm))
-            elementos.append(KeepTogether(bloco))
-
-    buffer = BytesIO()
-
-    def rodape(canvas, documento) -> None:
-        canvas.saveState()
-        canvas.setFont("Helvetica", 7.5)
-        canvas.setFillColor(colors.grey)
-        canvas.drawString(
-            15 * mm,
-            10 * mm,
-            f"Portal de Dados · Coleta #{coleta.CO_SEQ_COLETA} · hash da versão "
-            f"{coleta.formulario_versao.DS_HASH[:12]}",
-        )
-        canvas.drawRightString(A4[0] - 15 * mm, 10 * mm, f"Página {documento.page}")
-        canvas.restoreState()
-
-    SimpleDocTemplate(
-        buffer,
-        pagesize=A4,
-        leftMargin=15 * mm,
-        rightMargin=15 * mm,
-        topMargin=15 * mm,
-        bottomMargin=18 * mm,
-        title=f"Coleta {coleta.CO_SEQ_COLETA}",
-        author="Portal de Dados",
-    ).build(elementos, onFirstPage=rodape, onLaterPages=rodape)
-
-    return buffer.getvalue()
+    sigla = sigla_formulario(coleta.formulario_versao.formulario.NO_FORMULARIO)
+    numero = f"Coleta #{coleta.CO_SEQ_COLETA}"
+    return montar_documento(
+        elementos,
+        tipo="Relatório de coleta",
+        referencia=f"{sigla} · {numero}" if sigla else numero,
+        rodape=(
+            f"Portal de Dados · ID {coleta.DS_CLIENT_UUID} · "
+            f"hash da versão {coleta.formulario_versao.DS_HASH[:12]}"
+        ),
+        titulo=f"Coleta {coleta.CO_SEQ_COLETA}",
+    )

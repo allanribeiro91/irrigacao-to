@@ -28,6 +28,7 @@ from app.modules.usuario.model import Usuario
 
 from .model import ColetaAnexo
 from .pdf import gerar_pdf_coleta
+from .pdf_mapa import baixar_mapa
 from .schema import (
     ColetaDetalheResponse,
     ColetaResponse,
@@ -189,7 +190,7 @@ def baixar_pdf(
     usuario_atual: UsuarioAtual,
 ):
     coleta = ColetaService.get_coleta(db=db, usuario=usuario_atual, coleta_id=coleta_id)
-    conteudo = gerar_pdf_coleta(coleta, _carregar_imagem)
+    conteudo = gerar_pdf_coleta(coleta, _carregar_imagem, baixar_mapa)
     nome = f"coleta_{coleta.CO_SEQ_COLETA}_{coleta.DS_CODIGO_FORMULARIO}.pdf"
 
     return Response(

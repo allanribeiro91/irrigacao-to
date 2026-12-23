@@ -1,12 +1,16 @@
 from datetime import UTC, datetime, timedelta
+from io import BytesIO
 from types import SimpleNamespace
 
+import httpx
 import jwt
 import pytest
+from PIL import Image
 from pydantic import ValidationError
 
 from app.core.config import settings
 from app.core.enums import StatusEnvioAnexo, TipoMidia
+from app.modules.coleta import pdf_mapa
 from app.modules.coleta.autenticacao.token import (
     TIPO_ACCESS,
     TIPO_REFRESH,
@@ -15,13 +19,18 @@ from app.modules.coleta.autenticacao.token import (
     decodificar_token,
 )
 from app.modules.coleta.formulario.estrutura import calcular_hash, hash_catalogo
-from app.modules.coleta.formulario.pdf import _texto_condicoes, gerar_pdf_formulario
+from app.modules.coleta.formulario.pdf import (
+    _numeracao,
+    _texto_condicoes,
+    gerar_pdf_formulario,
+)
 from app.modules.coleta.formulario.validador import (
     RespostaInvalidaError,
     avaliar_condicoes,
     validar_resposta,
 )
 from app.modules.coleta.pdf import formatar_resposta, gerar_pdf_coleta
+from app.modules.coleta.pdf_layout import sigla_formulario
 from app.modules.coleta.schema import LoteColetaRequest, RegistroColetaRequest
 from app.modules.coleta.service import ColetaService
 
@@ -274,6 +283,41 @@ def test_formata_respostas_de_escolha_numero_e_booleano() -> None:
     assert formatar_resposta({"tipo": "BOOLEANO"}, False) == "Não"
 
 
+def test_formata_coordenada_com_precisao() -> None:
+    gps = {"tipo": "GPS"}
+
+    assert (
+        formatar_resposta(gps, {"latitude": -13.4577471, "longitude": -44.58, "precisao_m": 6.9})
+        == "-13.457747, -44.580000 (±7 m)"
+    )
+    assert formatar_resposta(gps, {"latitude": -13.5, "longitude": -44.5}) == (
+        "-13.500000, -44.500000"
+    )
+
+
+def test_sigla_do_formulario() -> None:
+    assert sigla_formulario("P1.2 — Validação da Base") == "P1.2"
+    assert sigla_formulario("Formulário de teste") is None
+
+
+def test_numeracao_repetida_mantem_o_enunciado() -> None:
+    citadas = _numeracao(
+        {
+            "a": {"rotulo": "B5. Há correção?"},
+            "b": {"rotulo": "2.3. Data"},
+            "c": {"rotulo": "2.3. Horário"},
+            "d": {"rotulo": "Município"},
+        }
+    )
+
+    assert [p["rotulo"] for p in citadas.values()] == [
+        "B5",
+        "2.3. Data",
+        "2.3. Horário",
+        "Município",
+    ]
+
+
 def test_gera_pdf_da_coleta_sem_acessar_armazenamento() -> None:
     anexo = SimpleNamespace(
         DS_CLIENT_UUID="anexo-0001",
@@ -308,6 +352,27 @@ def test_gera_pdf_da_coleta_sem_acessar_armazenamento() -> None:
 
     assert conteudo.startswith(b"%PDF")
     assert chamadas == []
+
+    # O mapa recebe o local da coleta; sem imagem (offline), o PDF sai do mesmo jeito.
+    pontos: list = []
+    sem_mapa = gerar_pdf_coleta(coleta, lambda a: None, lambda *p: pontos.append(p))
+    assert sem_mapa.startswith(b"%PDF")
+    assert pontos == [(-10.5, -49.6)]
+
+    imagem = BytesIO()
+    Image.new("RGB", (400, 400), "green").save(imagem, "PNG")
+    com_mapa = gerar_pdf_coleta(coleta, lambda a: None, lambda *p: imagem.getvalue())
+    assert com_mapa.count(b"/Subtype /Image") == sem_mapa.count(b"/Subtype /Image") + 1
+
+
+def test_mapa_indisponivel_nao_gera_erro(monkeypatch) -> None:
+    def sem_rede(*args, **kwargs):
+        raise httpx.ConnectError("sem rede")
+
+    monkeypatch.setattr(httpx.Client, "get", sem_rede)
+
+    assert pdf_mapa.baixar_mapa(-10.123456, -49.654321) is None
+    assert pdf_mapa.baixar_mapa(95, 10) is None
 
 
 def test_descreve_condicoes_de_exibicao_com_rotulo_da_opcao() -> None:
