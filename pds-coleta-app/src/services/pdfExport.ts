@@ -1,16 +1,21 @@
+import { Platform } from 'react-native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
 import type Propriedade from '@/db/models/Propriedade';
 import type Anexo from '@/db/models/Anexo';
-import { montarRelatorioHtml } from '@/services/relatorioHtml';
+import { MARGENS_RELATORIO, montarRelatorioHtml } from '@/services/relatorioHtml';
+
+// A4 em pontos (72 por polegada); o padrão do expo-print é papel Carta.
+const A4 = { width: 595, height: 842 };
+const MAX_FOTOS = 9;
 
 /**
  * PDF gerado no próprio aparelho, sem internet: todas as perguntas e respostas
  * da coleta. Abre a folha de compartilhamento (salvar em Arquivos, WhatsApp, e-mail...).
  */
 export async function exportarRelatorio(prop: Propriedade, anexos: Anexo[]) {
-  const fotos = anexos.filter((a) => a.categoria === 'foto' && a.uriThumb).slice(0, 4);
+  const fotos = anexos.filter((a) => a.categoria === 'foto' && a.uriThumb).slice(0, MAX_FOTOS);
   const fotosHtml = (
     await Promise.all(
       fotos.map(async (f) => {
@@ -24,8 +29,15 @@ export async function exportarRelatorio(prop: Propriedade, anexos: Anexo[]) {
     )
   ).filter(Boolean);
 
-  const { html, nomeArquivo } = await montarRelatorioHtml(prop, anexos, { fotosHtml });
-  const { uri } = await Print.printToFileAsync({ html, base64: false });
+  // No iOS a margem vai pela opção do expo-print; no Android, pelo @page do HTML.
+  const ios = Platform.OS === 'ios';
+  const { html, nomeArquivo } = await montarRelatorioHtml(prop, anexos, { fotosHtml, margemNoHtml: !ios });
+  const { uri } = await Print.printToFileAsync({
+    html,
+    base64: false,
+    ...A4,
+    ...(ios ? { margins: MARGENS_RELATORIO } : {}),
+  });
   const destino = `${FileSystem.cacheDirectory}${nomeArquivo}`;
   await FileSystem.deleteAsync(destino, { idempotent: true });
   await FileSystem.moveAsync({ from: uri, to: destino });

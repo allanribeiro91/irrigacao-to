@@ -1,21 +1,22 @@
 import type Propriedade from '@/db/models/Propriedade';
 import type Anexo from '@/db/models/Anexo';
-import type { SchemaFormulario } from '@/services/formTypes';
+import type { PerguntaSchema, SchemaFormulario } from '@/services/formTypes';
 import { obterSchema } from '@/services/formCatalog';
 import { prefs } from '@/storage/prefs';
-import { formatarResposta, perguntasEmOrdem, respondida, separarNomeFormulario } from '@/services/respostaTexto';
+import { montarPassos } from '@/services/formFlow';
+import { formatarResposta, respondida, separarNomeFormulario } from '@/services/respostaTexto';
 
 /**
- * HTML do relatório de uma coleta: todas as seções com as perguntas e respostas,
- * no visual do portal. Serve para o PDF do aparelho (expo-print) e para a
- * impressão no navegador.
+ * HTML do relatório de uma coleta, com o mesmo desenho do PDF do portal
+ * (server/app/modules/coleta/pdf_layout.py). Serve para o PDF do aparelho
+ * (expo-print) e para a impressão no navegador.
  */
 
 const AZUL = '#0F33D5';
 const TEXTO = '#243047';
 const TEXTO_SEC = '#526078';
 const MUDO = '#748198';
-const BORDA = '#E2E8F0';
+const BORDA = '#DCE3EE';
 const FUNDO = '#F0F4FC';
 
 function esc(v: unknown): string {
@@ -36,10 +37,51 @@ function situacao(prop: Propriedade): string {
   return 'Concluída · aguardando envio';
 }
 
+/** Margens do relatório em pontos (A4). No iOS o expo-print ignora o @page do HTML. */
+export const MARGENS_RELATORIO = { top: 34, right: 40, bottom: 34, left: 40 };
+
+type Secao = { titulo: string; descricao?: string | null; perguntas: PerguntaSchema[] };
+
+/** Só as perguntas visíveis pelas condições, agrupadas por seção. */
+function secoesVisiveis(schema: SchemaFormulario, payload: Record<string, unknown>): Secao[] {
+  const secoes = new Map<number, Secao>();
+  for (const passo of montarPassos(schema, payload)) {
+    if (!secoes.has(passo.secaoIdx)) {
+      secoes.set(passo.secaoIdx, { titulo: passo.secaoTitulo, descricao: passo.secaoDescricao, perguntas: [] });
+    }
+    secoes.get(passo.secaoIdx)!.perguntas.push(passo.pergunta);
+  }
+  return [...secoes.values()];
+}
+
+function respostaHtml(pergunta: PerguntaSchema, valor: unknown): string {
+  if (!respondida(valor)) return '<span class="vazio">Não respondida</span>';
+  if (String(pergunta.tipo).toUpperCase() !== 'MATRIZ' || typeof valor !== 'object') {
+    return esc(formatarResposta(pergunta, valor)).replace(/\n/g, '<br/>');
+  }
+  const respostas = valor as Record<string, unknown>;
+  const itens = pergunta.linhas ?? Object.keys(respostas).map((codigo) => ({ codigo, rotulo: codigo }));
+  const linhas = itens.map(({ codigo, rotulo }) => {
+    const v = respostas[codigo];
+    const tipo = Array.isArray(v) ? 'SELECAO_MULTIPLA' : 'SELECAO_UNICA';
+    return `<tr><th>${esc(rotulo)}</th><td>${esc(formatarResposta({ ...pergunta, tipo }, v))}</td></tr>`;
+  });
+  return `<table class="grade">${linhas.join('')}</table>`;
+}
+
+function secaoHtml(titulo: string, info: string, linhas: string, descricao?: string | null): string {
+  return `<table class="secao">
+    <thead><tr><td colspan="2"><div class="faixa"><b>${esc(titulo)}</b><span>${esc(info)}</span></div></td></tr></thead>
+    <tbody>${descricao ? `<tr class="nota"><td colspan="2">${esc(descricao)}</td></tr>` : ''}${linhas}</tbody>
+  </table>`;
+}
+
+const linhaHtml = (rotulo: string, resposta: string) => `<tr><th>${esc(rotulo)}</th><td>${resposta}</td></tr>`;
+
 export async function montarRelatorioHtml(
   prop: Propriedade,
   anexos: Anexo[],
-  opts?: { fotosHtml?: string[] },
+  opts?: { fotosHtml?: string[]; margemNoHtml?: boolean },
 ): Promise<{ html: string; nomeArquivo: string }> {
   const schema: SchemaFormulario | null = prop.formularioCodigo
     ? await obterSchema(prop.formularioCodigo).catch(() => null)
@@ -47,85 +89,100 @@ export async function montarRelatorioHtml(
 
   const nome = schema ? separarNomeFormulario(schema.nome || schema.codigo) : { sigla: undefined, titulo: prop.formularioCodigo || 'Coleta' };
   const payload = prop.payload;
+  const secoes = schema ? secoesVisiveis(schema, payload) : [];
+  const perguntas = secoes.flatMap((s) => s.perguntas);
+  const contar = (lista: PerguntaSchema[]) => lista.filter((p) => respondida(payload[p.codigo])).length;
 
+  const avulsas = Object.entries(payload).filter(([, v]) => respondida(v));
   const secoesHtml = schema
-    ? perguntasEmOrdem(schema)
-        .map((sec) => {
-          const linhas = sec.perguntas
-            .filter((p) => respondida(payload[p.codigo]))
-            .map((p) => `
-              <tr>
-                <th>${esc(p.rotulo)}</th>
-                <td>${esc(formatarResposta(p, payload[p.codigo])).replace(/\n/g, '<br/>')}</td>
-              </tr>`)
-            .join('');
-          if (!linhas) return '';
-          return `<section><h2>${esc(sec.titulo)}</h2><table>${linhas}</table></section>`;
-        })
+    ? secoes
+        .map((sec) => secaoHtml(
+          sec.titulo,
+          `${contar(sec.perguntas)} de ${sec.perguntas.length} respondidas`,
+          sec.perguntas.map((p) => linhaHtml(p.rotulo, respostaHtml(p, payload[p.codigo]))).join(''),
+          sec.descricao,
+        ))
         .join('')
-    : `<section><h2>Respostas</h2><table>${Object.entries(payload)
-        .filter(([, v]) => respondida(v))
-        .map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(formatarResposta(undefined, v))}</td></tr>`)
-        .join('')}</table></section>`;
+    : secaoHtml('Respostas', `${avulsas.length}`, avulsas.map(([k, v]) => linhaHtml(k, esc(formatarResposta(undefined, v)))).join(''));
 
-  const totalPerguntas = schema ? perguntasEmOrdem(schema).reduce((n, s) => n + s.perguntas.length, 0) : 0;
-  const respondidas = Object.values(payload).filter(respondida).length;
-
+  const fotos = opts?.fotosHtml ?? [];
   const anexosHtml = anexos.length
-    ? `<section><h2>Anexos (${anexos.length})</h2><table>${anexos
-        .map((a) => `<tr><th>${esc(a.nomeArquivo)}</th><td>${esc(a.tamanhoLegivel)}</td></tr>`)
-        .join('')}</table>${opts?.fotosHtml?.length ? `<div class="fotos">${opts.fotosHtml.join('')}</div>` : ''}</section>`
+    ? secaoHtml(
+        'Anexos',
+        `${anexos.length} arquivo${anexos.length > 1 ? 's' : ''}`,
+        anexos.map((a) => linhaHtml(a.nomeArquivo, esc(a.tamanhoLegivel))).join(''),
+      ) + (fotos.length ? `<div class="fotos">${fotos.join('')}</div>` : '')
     : '';
 
-  const codigo = prop.id.slice(0, 8).toUpperCase();
-  const coletor = prefs.usuarioNome || prefs.usuarioCpf || '—';
+  const municipio = perguntas.find((p) =>
+    p.codigo.includes('municipio') && String(p.tipo).toUpperCase() === 'SELECAO_UNICA' && respondida(payload[p.codigo]));
+  const precisao = prop.precisaoM != null ? ` (±${Math.round(prop.precisaoM)} m)` : '';
+  const coordenadas = prop.latitude != null && prop.longitude != null
+    ? `${prop.latitude.toFixed(6)}, ${prop.longitude.toFixed(6)}${precisao}`
+    : '—';
 
-  const html = `<!doctype html><html><head><meta charset="utf-8"/>
+  const codigo = prop.id.slice(0, 8).toUpperCase();
+  const campo = (rotulo: string, valor: string) => `<td><span>${rotulo}</span><b>${esc(valor)}</b></td>`;
+  const m = MARGENS_RELATORIO;
+
+  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"/>
 <title>${esc(nome.sigla ?? 'Coleta')} · ${codigo}</title>
 <style>
-  @page { margin: 28px 30px; }
-  html { background: #FFFFFF; color-scheme: light; }
+  @page { size: A4; margin: ${opts?.margemNoHtml === false ? '0' : `${m.top}pt ${m.right}pt ${m.bottom}pt ${m.left}pt`}; }
+  html { background: #FFFFFF; color-scheme: light; -webkit-text-size-adjust: 100%; }
   * { box-sizing: border-box; }
-  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: ${TEXTO}; font-size: 11px; line-height: 1.45; margin: 0; background: #FFFFFF; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  header { border-bottom: 2px solid ${AZUL}; padding-bottom: 12px; margin-bottom: 14px; }
-  .marca { font-size: 10px; font-weight: 700; letter-spacing: 1.2px; color: ${AZUL}; text-transform: uppercase; }
-  h1 { font-size: 18px; margin: 4px 0 2px; }
-  .sub { color: ${TEXTO_SEC}; font-size: 12px; }
-  .resumo { display: flex; flex-wrap: wrap; gap: 0; margin: 0 0 16px; border: 1px solid ${BORDA}; border-radius: 6px; overflow: hidden; }
-  .resumo div { flex: 1 1 25%; padding: 8px 10px; border-right: 1px solid ${BORDA}; background: ${FUNDO}; }
-  .resumo div:last-child { border-right: 0; }
-  .resumo span { display: block; font-size: 9px; text-transform: uppercase; letter-spacing: .8px; color: ${MUDO}; }
-  .resumo b { font-size: 12px; }
-  section { margin-bottom: 14px; page-break-inside: auto; }
-  h2 { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: ${AZUL}; margin: 0 0 6px; padding: 6px 8px; background: ${FUNDO}; border-radius: 4px; }
-  table { width: 100%; border-collapse: collapse; }
-  tr { page-break-inside: avoid; }
-  th { text-align: left; width: 46%; font-weight: 500; color: ${TEXTO_SEC}; padding: 6px 10px 6px 0; vertical-align: top; border-bottom: 1px solid ${BORDA}; }
-  td { padding: 6px 0; vertical-align: top; font-weight: 600; border-bottom: 1px solid ${BORDA}; }
-  .fotos { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-  .fotos img { width: 48%; border-radius: 6px; }
-  footer { margin-top: 18px; padding-top: 8px; border-top: 1px solid ${BORDA}; font-size: 9px; color: ${MUDO}; display: flex; justify-content: space-between; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: ${TEXTO}; font-size: 8.5pt; line-height: 1.25; margin: 0; background: #FFFFFF; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  tr, img { page-break-inside: avoid; break-inside: avoid; }
+  th, td { text-align: left; vertical-align: top; font-weight: 400; padding: 0; }
+  .timbre { display: flex; justify-content: space-between; border-bottom: 1pt solid ${AZUL}; padding-bottom: 4pt; font-size: 8pt; color: ${TEXTO_SEC}; }
+  .timbre b { color: ${AZUL}; margin-right: 5pt; }
+  .timbre strong { color: ${TEXTO}; }
+  h1 { font-size: 14pt; line-height: 1.2; margin: 9pt 0 7pt; }
+  .resumo { margin-bottom: 9pt; }
+  .resumo td { background: ${FUNDO}; border: .5pt solid ${BORDA}; padding: 3pt 6pt 4pt; }
+  .resumo span { display: block; font-size: 6.3pt; text-transform: uppercase; color: ${MUDO}; }
+  .resumo b { font-size: 8.5pt; }
+  .secao { margin-bottom: 9pt; }
+  .secao thead { display: table-header-group; }
+  .secao thead tr { page-break-after: avoid; break-after: avoid; }
+  .faixa { display: flex; justify-content: space-between; align-items: center; background: ${FUNDO}; border-left: 2pt solid ${AZUL}; padding: 3.5pt 5pt 4pt 6pt; }
+  .faixa b { font-size: 9pt; color: ${AZUL}; }
+  .faixa span { flex-shrink: 0; margin-left: 10pt; font-size: 7pt; color: ${TEXTO_SEC}; }
+  .secao tbody > tr > th, .secao tbody > tr > td { padding: 2.5pt 4pt 3pt 0; border-bottom: .5pt solid ${BORDA}; overflow-wrap: anywhere; }
+  .secao tbody > tr > th { width: 47%; font-size: 8pt; color: ${TEXTO_SEC}; }
+  .secao tbody > tr.nota > td { font-size: 7pt; color: ${MUDO}; }
+  .secao .grade th { width: 56%; }
+  .secao .grade tr > * { padding-top: 1pt; padding-bottom: 1.5pt; }
+  .secao .grade tr:last-child > * { border-bottom: 0; }
+  .vazio { font-style: italic; font-size: 8pt; color: ${MUDO}; }
+  .fotos { font-size: 0; }
+  .fotos img { width: 32%; max-height: 170pt; object-fit: contain; object-position: left top; vertical-align: top; margin: 0 1.3% 6pt 0; }
+  footer { margin-top: 10pt; padding-top: 4pt; border-top: .5pt solid ${BORDA}; font-size: 6.5pt; color: ${MUDO}; display: flex; justify-content: space-between; }
 </style></head><body>
-  <header>
-    <div class="marca">PDS Coleta · Relatório de coleta</div>
-    <h1>${esc(nome.sigla ? `${nome.sigla} — ${nome.titulo}` : nome.titulo)}</h1>
-    <div class="sub">${esc(prop.tituloLista)}</div>
-  </header>
+  <div class="timbre"><span><b>PDS Coleta</b>Relatório de coleta</span><strong>${esc(nome.sigla ? `${nome.sigla} · ${codigo}` : codigo)}</strong></div>
+  <h1>${esc(nome.sigla ? `${nome.sigla} — ${nome.titulo}` : nome.titulo)}</h1>
 
-  <div class="resumo">
-    <div><span>Código</span><b>${codigo}</b></div>
-    <div><span>Situação</span><b>${esc(situacao(prop))}</b></div>
-    <div><span>Respostas</span><b>${respondidas}${totalPerguntas ? ` de ${totalPerguntas}` : ''}</b></div>
-    <div><span>Atualizada em</span><b>${dataHora(prop.updatedAt)}</b></div>
-  </div>
+  <table class="resumo">
+    <colgroup><col style="width:24%"/><col style="width:19%"/><col style="width:31%"/><col style="width:26%"/></colgroup>
+    <tr>
+      ${campo('Coletor', prefs.usuarioNome || prefs.usuarioCpf || '—')}
+      ${campo('Iniciada em', dataHora(prop.createdAt))}
+      ${campo('Município', municipio ? formatarResposta(municipio, payload[municipio.codigo]) : '—')}
+      ${campo('Respostas', schema ? `${contar(perguntas)} de ${perguntas.length}` : `${avulsas.length}`)}
+    </tr>
+    <tr>
+      ${campo('Situação', situacao(prop))}
+      ${campo('Atualizada em', dataHora(prop.updatedAt))}
+      ${campo('Coordenadas', coordenadas)}
+      ${campo('Formulário', `${nome.sigla ?? prop.formularioCodigo ?? '—'}${prop.formularioVersao ? ` · v${prop.formularioVersao}` : ''}`)}
+    </tr>
+  </table>
 
   ${secoesHtml}
   ${anexosHtml}
 
-  <footer>
-    <span>Coletor: ${esc(coletor)} · Iniciada em ${dataHora(prop.createdAt)}${prop.formularioVersao ? ` · Formulário v${prop.formularioVersao}` : ''}</span>
-    <span>Gerado em ${dataHora(new Date())}</span>
-  </footer>
+  <footer><span>PDS Coleta · ID ${esc(prop.id)}</span><span>Exportado em ${dataHora(new Date())}</span></footer>
 </body></html>`;
 
   const slug = (nome.sigla || 'coleta').replace(/[^\w.-]/g, '');
