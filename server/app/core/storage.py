@@ -102,21 +102,20 @@ class StorageService:
     # ========================================================
     # DOWNLOAD
     # ========================================================
-
     def download_file(
         self,
         object_key: str,
+        bucket: str | None = None,
     ) -> dict:
 
         return self.client.get_object(
-            Bucket=self.bucket,
+            Bucket=bucket or self.bucket,
             Key=object_key,
         )
 
     # ========================================================
     # EXCLUSÃO
     # ========================================================
-
     def delete_file(
         self,
         object_key: str,
@@ -130,7 +129,6 @@ class StorageService:
     # ========================================================
     # VERIFICAÇÃO
     # ========================================================
-
     def file_exists(
         self,
         object_key: str,

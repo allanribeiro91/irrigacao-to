@@ -42,3 +42,10 @@ class PeriodicidadeDado(IntEnum):
 
 class TipoTratamentoDado(IntEnum):
     CONVERSAO_FORMATO = 32
+
+class TipoArquivoCatalogo(IntEnum):
+    DADOS = 34
+    DICIONARIO_DADOS = 35
+    METADADOS_FONTES = 36
+    METODOLOGIA = 37
+    DOCUMENTACAO_COMPLEMENTAR = 38

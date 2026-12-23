@@ -1,5 +1,5 @@
 from typing import Annotated, TypeVar
-
+from urllib.parse import quote
 from fastapi import (
     APIRouter,
     Depends,
@@ -11,6 +11,7 @@ from fastapi import (
     UploadFile,
     status,
 )
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, BeforeValidator, ValidationError
 from sqlalchemy.orm import Session
 
@@ -26,6 +27,9 @@ from .schema import (
     CatalogoDadoCreate,
     CatalogoDadoResponse,
     CatalogoDadoUpdate,
+    CatalogoArquivoCreate,
+    CatalogoArquivoUpdate,
+    CatalogoArquivoResponse,
 )
 from .service import CatalogoDadoService
 
@@ -69,7 +73,6 @@ ArquivoOpcional = Annotated[
 # ============================================================
 # VALIDAÇÃO DO PAYLOAD
 # ============================================================
-
 SchemaType = TypeVar(
     "SchemaType",
     bound=BaseModel,
@@ -105,128 +108,114 @@ def validar_payload(
 
 
 # ============================================================
-# CREATE
+# CONJUNTOS DE DADOS — JSON
 # ============================================================
-
-@router.post(
-    "",
-    response_model=CatalogoDadoResponse,
-    status_code=status.HTTP_201_CREATED,
-    dependencies=[ApenasAdministradorOuMaster],
-)
-def create(
-    db: DatabaseSession,
-    usuario_atual: UsuarioAtual,
-    payload: Annotated[str, Form()],
-    arquivo: ArquivoOpcional = None,
-):
-    dados = validar_payload(
-        payload=payload,
-        schema=CatalogoDadoCreate,
-    )
-
-    return CatalogoDadoService.create(
-        db=db,
-        dados=dados,
-        usuario_id=usuario_atual.co_seq_usuario,
-        arquivo=arquivo,
-    )
+@router.post("", response_model=CatalogoDadoResponse, status_code=201,
+             dependencies=[ApenasAdministradorOuMaster])
+def create(db: DatabaseSession, usuario_atual: UsuarioAtual, dados: CatalogoDadoCreate):
+    return CatalogoDadoService.create(db, dados, usuario_atual.co_seq_usuario)
 
 
-# ============================================================
-# UPDATE
-# ============================================================
-@router.put(
-    "/{catalogo_id}",
-    response_model=CatalogoDadoResponse,
-    dependencies=[ApenasAdministradorOuMaster],
-)
-def update(
-    catalogo_id: int,
-    db: DatabaseSession,
-    usuario_atual: UsuarioAtual,
-    payload: Annotated[str, Form()],
-    arquivo: ArquivoOpcional = None,
-    remover_arquivo: Annotated[bool, Form()] = False,
-):
-    dados = validar_payload(
-        payload=payload,
-        schema=CatalogoDadoUpdate,
-    )
+@router.get("", response_model=list[CatalogoDadoResponse])
+def get_all(db: DatabaseSession, usuario_atual: UsuarioAtual,
+            offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100)):
+    return CatalogoDadoService.get_all(db, offset, limit)
 
-    return CatalogoDadoService.update(
-        db=db,
-        catalogo_id=catalogo_id,
-        dados=dados,
-        usuario_id=usuario_atual.co_seq_usuario,
-        arquivo=arquivo,
-        remover_arquivo=remover_arquivo,
-    )
+
+@router.get("/{catalogo_id}", response_model=CatalogoDadoResponse)
+def get_by_id(catalogo_id: int, db: DatabaseSession, usuario_atual: UsuarioAtual):
+    return CatalogoDadoService.get_by_id(db, catalogo_id)
+
+
+@router.put("/{catalogo_id}", response_model=CatalogoDadoResponse,
+            dependencies=[ApenasAdministradorOuMaster])
+def update(catalogo_id: int, db: DatabaseSession, usuario_atual: UsuarioAtual, dados: CatalogoDadoUpdate):
+    return CatalogoDadoService.update(db, catalogo_id, dados, usuario_atual.co_seq_usuario)
+
+
+@router.delete("/{catalogo_id}", status_code=204, dependencies=[ApenasAdministradorOuMaster])
+def delete(catalogo_id: int, db: DatabaseSession, usuario_atual: UsuarioAtual):
+    CatalogoDadoService.delete(db, catalogo_id, usuario_atual.co_seq_usuario)
+    return Response(status_code=204)
 
 
 # ============================================================
-# DELETE
+# ARQUIVOS — MULTIPART PARA GRAVAÇÃO
 # ============================================================
-
-@router.delete(
-    "/{catalogo_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[ApenasAdministradorOuMaster],
-)
-def delete(
-    catalogo_id: int,
-    db: DatabaseSession,
-    usuario_atual: UsuarioAtual,
-) -> Response:
-
-    CatalogoDadoService.delete(
-        db=db,
-        catalogo_id=catalogo_id,
-        usuario_id=usuario_atual.co_seq_usuario,
-    )
-
-    return Response(
-        status_code=status.HTTP_204_NO_CONTENT,
-    )
+@router.get("/{catalogo_id}/arquivos", response_model=list[CatalogoArquivoResponse])
+def get_arquivos(catalogo_id: int, db: DatabaseSession, usuario_atual: UsuarioAtual):
+    return CatalogoDadoService.get_arquivos(db, catalogo_id)
 
 
-# ============================================================
-# GET ALL
-# ============================================================
+@router.get("/{catalogo_id}/arquivos/{arquivo_id}", response_model=CatalogoArquivoResponse)
+def get_arquivo(catalogo_id: int, arquivo_id: int, db: DatabaseSession, usuario_atual: UsuarioAtual):
+    return CatalogoDadoService.get_arquivo(db, catalogo_id, arquivo_id)
 
 @router.get(
-    "",
-    response_model=list[CatalogoDadoResponse],
+    "/{catalogo_id}/arquivos/{arquivo_id}/download",
+    response_class=StreamingResponse,
+    summary="Realizar download de arquivo",
 )
-def get_all(
-    db: DatabaseSession,
-    usuario_atual: UsuarioAtual,
-    offset: int = Query(default=0, ge=0),
-    limit: int = Query(default=50, ge=1, le=100),
-):
-
-    return CatalogoDadoService.get_all(
-        db=db,
-        offset=offset,
-        limit=limit,
-    )
-
-
-# ============================================================
-# GET BY ID
-# ============================================================
-
-@router.get(
-    "/{catalogo_id}",
-    response_model=CatalogoDadoResponse,
-)
-def get_by_id(
+def download_arquivo(
     catalogo_id: int,
+    arquivo_id: int,
     db: DatabaseSession,
     usuario_atual: UsuarioAtual,
 ):
-
-    return CatalogoDadoService.get_by_id(
-        db=db,
-        catalogo_id=catalogo_id,
+    arquivo = CatalogoDadoService.download_arquivo(
+        db,
+        catalogo_id,
+        arquivo_id,
     )
+
+    nome_arquivo = quote(
+        arquivo["nome"],
+        safe="",
+    )
+
+    return StreamingResponse(
+        CatalogoDadoService.stream_arquivo(
+            arquivo["body"],
+        ),
+        media_type=arquivo["content_type"],
+        headers={
+            "Content-Disposition": (
+                f"attachment; filename*=UTF-8''{nome_arquivo}"
+            ),
+            "Content-Length": str(arquivo["tamanho"]),
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+@router.post("/{catalogo_id}/arquivos", response_model=CatalogoArquivoResponse, status_code=201,
+             dependencies=[ApenasAdministradorOuMaster])
+def create_arquivo(catalogo_id: int, db: DatabaseSession, usuario_atual: UsuarioAtual,
+                   payload: Annotated[str, Form()], arquivo: Annotated[UploadFile, File()]):
+    dados = validar_payload(payload, CatalogoArquivoCreate)
+    return CatalogoDadoService.create_arquivo(db, catalogo_id, dados, usuario_atual.co_seq_usuario, arquivo)
+
+
+@router.put("/{catalogo_id}/arquivos/{arquivo_id}", response_model=CatalogoArquivoResponse,
+            dependencies=[ApenasAdministradorOuMaster])
+def update_arquivo(catalogo_id: int, arquivo_id: int, db: DatabaseSession, usuario_atual: UsuarioAtual,
+                   payload: Annotated[str, Form()], arquivo: ArquivoOpcional = None):
+    dados = validar_payload(payload, CatalogoArquivoUpdate)
+    return CatalogoDadoService.update_arquivo(db, catalogo_id, arquivo_id, dados, usuario_atual.co_seq_usuario, arquivo)
+
+
+@router.post("/{catalogo_id}/arquivos/{arquivo_id}/upload",
+             response_model=CatalogoArquivoResponse,
+             dependencies=[ApenasAdministradorOuMaster])
+def publicar_arquivo(catalogo_id: int, arquivo_id: int, db: DatabaseSession,
+                     usuario_atual: UsuarioAtual, arquivo: Annotated[UploadFile, File()]):
+    return CatalogoDadoService.publicar_arquivo(
+        db, catalogo_id, arquivo_id, usuario_atual.co_seq_usuario, arquivo,
+    )
+
+
+@router.delete("/{catalogo_id}/arquivos/{arquivo_id}", status_code=204,
+               dependencies=[ApenasAdministradorOuMaster])
+def delete_arquivo(catalogo_id: int, arquivo_id: int, db: DatabaseSession, usuario_atual: UsuarioAtual):
+    CatalogoDadoService.delete_arquivo(db, catalogo_id, arquivo_id, usuario_atual.co_seq_usuario)
+    return Response(status_code=204)

@@ -1,25 +1,11 @@
-import type { ExistingFile } from "../../../../components/CustomInputFile";
 import type { CatalogData, CatalogDataPayload } from "../type";
 
 export type CatalogFormData = {
   [K in keyof CatalogDataPayload]: string;
 };
 
-export const CATALOG_MAX_FILE_SIZE = 1024 * 1024 * 1024;
-
-export type CatalogFileFormData = {
-  arquivo: File | null;
-  arquivoExistente: ExistingFile | null;
-  removerArquivo: boolean;
-};
-
-export const initialCatalogFileForm: CatalogFileFormData = {
-  arquivo: null,
-  arquivoExistente: null,
-  removerArquivo: false,
-};
-
 export const initialCatalogForm: CatalogFormData = {
+  CO_IDENTIFICADOR: "",
   NO_CONJUNTO_DADO: "",
   DS_DESCRICAO: "",
 
@@ -31,7 +17,6 @@ export const initialCatalogForm: CatalogFormData = {
   DS_IDENTIFICADOR_ORIGEM: "",
   DS_URL_FONTE: "",
   DS_URL_ACESSO: "",
-  NO_FORMATO: "",
   DS_LICENCA: "",
 
   CO_PERIODICIDADE: "",
@@ -43,6 +28,8 @@ export const initialCatalogForm: CatalogFormData = {
   DS_ABRANGENCIA_TERRITORIAL: "",
   DS_GRANULARIDADE: "",
   DS_LIMITACOES: "",
+  DT_TRATAMENTO: "",
+  DS_METADADOS: "{}",
   DS_OBSERVACOES: "",
 };
 
@@ -79,6 +66,7 @@ const toDateTimeLocal = (value: string | null): string => {
 
 export function catalogToForm(catalog: CatalogData): CatalogFormData {
   return {
+    CO_IDENTIFICADOR: catalog.CO_IDENTIFICADOR,
     NO_CONJUNTO_DADO: catalog.NO_CONJUNTO_DADO,
     DS_DESCRICAO: catalog.DS_DESCRICAO,
 
@@ -90,7 +78,6 @@ export function catalogToForm(catalog: CatalogData): CatalogFormData {
     DS_IDENTIFICADOR_ORIGEM: toStringValue(catalog.DS_IDENTIFICADOR_ORIGEM),
     DS_URL_FONTE: toStringValue(catalog.DS_URL_FONTE),
     DS_URL_ACESSO: toStringValue(catalog.DS_URL_ACESSO),
-    NO_FORMATO: toStringValue(catalog.NO_FORMATO),
     DS_LICENCA: toStringValue(catalog.DS_LICENCA),
 
     CO_PERIODICIDADE: toStringValue(catalog.CO_PERIODICIDADE),
@@ -104,6 +91,8 @@ export function catalogToForm(catalog: CatalogData): CatalogFormData {
     ),
     DS_GRANULARIDADE: toStringValue(catalog.DS_GRANULARIDADE),
     DS_LIMITACOES: toStringValue(catalog.DS_LIMITACOES),
+    DT_TRATAMENTO: toDateTimeLocal(catalog.DT_TRATAMENTO),
+    DS_METADADOS: JSON.stringify(catalog.DS_METADADOS ?? {}, null, 2),
     DS_OBSERVACOES: toStringValue(catalog.DS_OBSERVACOES),
   };
 }
@@ -112,18 +101,18 @@ export function formToCatalogPayload(
   form: CatalogFormData,
 ): CatalogDataPayload {
   return {
+    CO_IDENTIFICADOR: form.CO_IDENTIFICADOR.trim(),
     NO_CONJUNTO_DADO: form.NO_CONJUNTO_DADO.trim(),
     DS_DESCRICAO: form.DS_DESCRICAO.trim(),
 
     CO_TP_DADO: Number(form.CO_TP_DADO),
-    CO_TEMA: toNullableNumber(form.CO_TEMA),
+    CO_TEMA: Number(form.CO_TEMA),
 
     NO_FONTE: form.NO_FONTE.trim(),
     DS_ORIGEM: toNullableString(form.DS_ORIGEM),
     DS_IDENTIFICADOR_ORIGEM: toNullableString(form.DS_IDENTIFICADOR_ORIGEM),
     DS_URL_FONTE: toNullableString(form.DS_URL_FONTE),
     DS_URL_ACESSO: toNullableString(form.DS_URL_ACESSO),
-    NO_FORMATO: toNullableString(form.NO_FORMATO),
     DS_LICENCA: toNullableString(form.DS_LICENCA),
 
     CO_PERIODICIDADE: toNullableNumber(form.CO_PERIODICIDADE),
@@ -139,11 +128,19 @@ export function formToCatalogPayload(
     ),
     DS_GRANULARIDADE: toNullableString(form.DS_GRANULARIDADE),
     DS_LIMITACOES: toNullableString(form.DS_LIMITACOES),
+    DT_TRATAMENTO: form.DT_TRATAMENTO ? new Date(form.DT_TRATAMENTO).toISOString() : null,
+    DS_METADADOS: JSON.parse(form.DS_METADADOS || "{}"),
     DS_OBSERVACOES: toNullableString(form.DS_OBSERVACOES),
   };
 }
 
 export function validateCatalogForm(form: CatalogFormData): string | null {
+  if (!/^[a-z0-9]+(_[a-z0-9]+)*$/.test(form.CO_IDENTIFICADOR) || form.CO_IDENTIFICADOR.length > 100) return "Informe um identificador válido (ex.: ibge_pam).";
+  if (![15,16,17,18,19,20].includes(Number(form.CO_TEMA))) return "Selecione o tema.";
+  try {
+    const meta = JSON.parse(form.DS_METADADOS || "{}");
+    if (!meta || typeof meta !== "object" || Array.isArray(meta)) throw new Error();
+  } catch { return "Os metadados devem ser um objeto JSON válido."; }
   if (form.NO_CONJUNTO_DADO.trim().length < 2) {
     return "Informe o nome do conjunto de dados.";
   }
@@ -171,43 +168,3 @@ export function validateCatalogForm(form: CatalogFormData): string | null {
   return null;
 }
 
-export function catalogToFileForm(catalog: CatalogData): CatalogFileFormData {
-  return {
-    arquivo: null,
-
-    arquivoExistente:
-      catalog.NO_ARQUIVO && catalog.DS_OBJECT_KEY
-        ? {
-            name: catalog.NO_ARQUIVO,
-            size: catalog.NU_TAMANHO_BYTES,
-            contentType: catalog.DS_CONTENT_TYPE,
-          }
-        : null,
-
-    removerArquivo: false,
-  };
-}
-
-export function hasCatalogFileChanges(fileForm: CatalogFileFormData): boolean {
-  return fileForm.arquivo !== null || fileForm.removerArquivo;
-}
-
-export function formToCatalogFormData(
-  payload: Record<string, unknown>,
-  fileForm: CatalogFileFormData,
-  isEditing: boolean = false,
-): FormData {
-  const formData = new FormData();
-
-  formData.append("payload", JSON.stringify(payload));
-
-  if (fileForm.arquivo !== null) {
-    formData.append("arquivo", fileForm.arquivo, fileForm.arquivo.name);
-  }
-
-  if (isEditing) {
-    formData.append("remover_arquivo", String(fileForm.removerArquivo));
-  }
-
-  return formData;
-}
