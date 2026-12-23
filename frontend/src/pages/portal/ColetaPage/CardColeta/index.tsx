@@ -1,20 +1,7 @@
-import {
-  CalendarDays,
-  ChevronRight,
-  ClipboardList,
-  MapPin,
-  Paperclip,
-  Smartphone,
-  UserRound,
-} from "lucide-react";
-
-import {
-  DOMINIOS_JSON,
-  getDominioLabelByKey,
-} from "../../../../config/dominios";
+import { ChevronRight, Paperclip } from "lucide-react";
 
 import type { ColetaData } from "../type";
-import { formatCoordenadas } from "../utils";
+import { separarNomeFormulario } from "../utils";
 import { formatDateTime } from "../../../../utils/formatDate";
 
 import "./index.css";
@@ -25,102 +12,72 @@ interface CardColetaProps {
   onClick: (coleta: ColetaData) => void;
 }
 
-const STATUS = DOMINIOS_JSON.STATUS_SINCRONIZACAO_COLETA;
-
-function classeSituacao(status: number): string {
-  if (status === STATUS.SINCRONIZADO || status === STATUS.ATUALIZADO) {
-    return "card-coleta__tag--success";
-  }
-
-  if (status === STATUS.ERRO) return "card-coleta__tag--danger";
-
-  return "card-coleta__tag--warning";
+// Cabeçalho das colunas da lista compacta.
+export function CabecalhoColetas() {
+  return (
+    <div className="card-coleta card-coleta--header" aria-hidden="true">
+      <span>Nº</span>
+      <span>Formulário</span>
+      <span>Coletor</span>
+      <span>Data da coleta</span>
+      <span>Anexos</span>
+      <span />
+    </div>
+  );
 }
 
+/**
+ * Uma linha por coleta. A situação não aparece: só chega aqui o que já foi
+ * sincronizado. Ela, o aparelho e o local ficam no detalhe.
+ */
 export function CardColeta({
   coleta,
   nomeFormulario,
   onClick,
 }: CardColetaProps) {
-  const coordenadas = formatCoordenadas(
-    coleta.NU_LATITUDE,
-    coleta.NU_LONGITUDE,
-  );
+  const nome = nomeFormulario ?? coleta.DS_CODIGO_FORMULARIO;
+  const { sigla, titulo } = separarNomeFormulario(nome);
+  const coletor = coleta.NO_USUARIO ?? "Não informado";
 
   return (
     <button
       type="button"
       className="card-coleta"
       onClick={() => onClick(coleta)}
-      aria-label={`Visualizar coleta ${coleta.CO_SEQ_COLETA}`}
+      aria-label={`Visualizar coleta ${coleta.CO_SEQ_COLETA}, ${nome}, ${coletor}`}
     >
-      <span className="card-coleta__icon">
-        <ClipboardList size={21} strokeWidth={1.7} />
+      <span className="card-coleta__numero">{coleta.CO_SEQ_COLETA}</span>
+
+      <span className="card-coleta__formulario" title={nome}>
+        {sigla && <span className="card-coleta__sigla">{sigla}</span>}
+        <span className="card-coleta__texto">{titulo}</span>
       </span>
 
-      <span className="card-coleta__body">
-        {/* IDENTIFICAÇÃO */}
-        <span className="card-coleta__header">
-          <strong className="card-coleta__title">
-            Coleta #{coleta.CO_SEQ_COLETA} ·{" "}
-            {nomeFormulario ?? coleta.DS_CODIGO_FORMULARIO}
-          </strong>
-        </span>
+      <span
+        className="card-coleta__texto"
+        title={`${coletor} · aparelho ${coleta.DS_DISPOSITIVO}`}
+      >
+        {coletor}
+      </span>
 
-        <span className="card-coleta__description">
-          {coleta.DS_CODIGO_FORMULARIO} · versão {coleta.NU_VERSAO_FORMULARIO}
-        </span>
+      <span className="card-coleta__data">
+        {formatDateTime(coleta.DT_COLETA)}
+      </span>
 
-        {/* SITUAÇÃO E METADADOS */}
-        <span className="card-coleta__footer">
-          <span className="card-coleta__tags">
-            <span
-              className={`card-coleta__tag ${classeSituacao(coleta.CO_ST_SINCRONIZACAO)}`}
-            >
-              {getDominioLabelByKey(
-                "STATUS_SINCRONIZACAO_COLETA",
-                coleta.CO_ST_SINCRONIZACAO,
-              )}
-            </span>
-
-            {coleta.NU_TOTAL_ANEXOS > 0 && (
-              <span className="card-coleta__tag">
-                <Paperclip size={12} />
-                {coleta.NU_TOTAL_ANEXOS}{" "}
-                {coleta.NU_TOTAL_ANEXOS === 1 ? "anexo" : "anexos"}
-              </span>
-            )}
-          </span>
-
-          <span className="card-coleta__metadata">
-            <span className="card-coleta__metadata-item" title="Coletor">
-              <UserRound size={13} />
-              {coleta.NO_USUARIO ?? "Não informado"}
-            </span>
-
-            <span className="card-coleta__metadata-item" title="Dispositivo">
-              <Smartphone size={13} />
-              {coleta.DS_DISPOSITIVO}
-            </span>
-
-            {coordenadas && (
-              <span className="card-coleta__metadata-item" title="Coordenadas">
-                <MapPin size={13} />
-                {coordenadas}
-              </span>
-            )}
-
-            <span className="card-coleta__metadata-item" title="Data da coleta">
-              <CalendarDays size={13} />
-              {formatDateTime(coleta.DT_COLETA)}
-            </span>
-          </span>
-        </span>
+      <span className="card-coleta__anexos">
+        {coleta.NU_TOTAL_ANEXOS > 0 ? (
+          <>
+            <Paperclip size={12} aria-hidden="true" />
+            {coleta.NU_TOTAL_ANEXOS}
+          </>
+        ) : (
+          "—"
+        )}
       </span>
 
       <ChevronRight
-        size={18}
-        className="card-coleta__arrow"
+        size={15}
+        className="card-coleta__seta"
         aria-hidden="true"
       />
     </button>

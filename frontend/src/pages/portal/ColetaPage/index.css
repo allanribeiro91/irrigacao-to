@@ -1,12 +1,12 @@
 .coleta-page {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 14px;
 
   width: 100%;
   min-width: 0;
 
-  padding: 20px 24px;
+  padding: 16px 24px;
 }
 
 /* CABEÇALHO */
@@ -54,10 +54,10 @@
   justify-content: center;
   gap: 9px;
 
-  min-height: 40px;
-  padding: 9px 14px;
+  min-height: 30px;
+  padding: 0 12px;
 
-  border-radius: 8px;
+  border-radius: 4px;
 
   font: inherit;
   font-size: 12px;
@@ -159,12 +159,6 @@
 }
 
 /* LISTA */
-
-.coleta-page__list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
 
 .coleta-page__tabela {
   border: 1px solid var(--color-border-subtle);
@@ -452,39 +446,6 @@
    BOTÃO NO HEADER DO OFFCANVAS
    ========================================== */
 
-.coleta-page__icon-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-
-  width: 34px;
-  height: 34px;
-  padding: 0;
-
-  border: 1px solid transparent;
-  border-radius: 7px;
-
-  background: transparent;
-  color: var(--color-text-muted);
-
-  cursor: pointer;
-
-  transition:
-    background-color 180ms ease,
-    color 180ms ease,
-    border-color 180ms ease;
-}
-
-.coleta-page__icon-button:hover:not(:disabled) {
-  border-color: var(--color-primary-border);
-  background: var(--color-primary-subtle);
-  color: var(--color-primary);
-}
-
-.coleta-page__icon-button:disabled {
-  cursor: progress;
-}
-
 @media (max-width: 900px) {
   .coleta-page__toolbar {
     flex-direction: column;
@@ -492,6 +453,7 @@
   }
 
   .coleta-page__search {
+    flex: none;
     max-width: none;
   }
 

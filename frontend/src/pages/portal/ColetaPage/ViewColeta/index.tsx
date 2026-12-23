@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ClipboardList, LoaderCircle, MapPin, RefreshCw } from "lucide-react";
+import { Download, FileText, LoaderCircle } from "lucide-react";
 
 import { apiGet } from "../../../../api/requests/get";
 import API_PATHS from "../../../../api/paths";
@@ -9,12 +9,19 @@ import {
   getDominioLabelByKey,
 } from "../../../../config/dominios";
 
+import { CabecalhoCartao } from "../CabecalhoCartao";
 import { EstruturaFormulario, MiniaturaAnexo } from "../EstruturaFormulario";
 import { MapaPontos, type PontoMapa } from "../MonitoramentoApp/MapaPontos";
 import type { ColetaDetalheData } from "../type";
-import { formatCoordenadas } from "../utils";
+import {
+  baixarBlob,
+  classeSituacao,
+  formatCoordenadas,
+  salvarArquivo,
+} from "../utils";
 import { formatDateTime } from "../../../../utils/formatDate";
 
+import "../CardColeta/index.css";
 import "./index.css";
 
 // =========================================================
@@ -23,70 +30,6 @@ import "./index.css";
 
 interface ViewColetaProps {
   coletaId: number;
-}
-
-interface FieldProps {
-  label: string;
-  value?: string | number | null;
-  fullWidth?: boolean;
-}
-
-// =========================================================
-// CAMPOS E SEÇÕES
-// =========================================================
-
-export function MetadataField({ label, value, fullWidth = false }: FieldProps) {
-  const texto =
-    value === null || value === undefined ? "" : String(value).trim();
-
-  return (
-    <div
-      className={[
-        "view-coleta__field",
-        fullWidth ? "view-coleta__field--full" : "",
-      ]
-        .filter(Boolean)
-        .join(" ")}
-    >
-      <span className="view-coleta__label">{label}</span>
-
-      <span
-        className={[
-          "view-coleta__value",
-          texto ? "" : "view-coleta__value--empty",
-        ]
-          .filter(Boolean)
-          .join(" ")}
-      >
-        {texto || "Não informado"}
-      </span>
-    </div>
-  );
-}
-
-export function MetadataSection({
-  title,
-  icon,
-  children,
-  columns = 3,
-}: {
-  title: string;
-  icon: ReactNode;
-  children: ReactNode;
-  columns?: 2 | 3;
-}) {
-  return (
-    <section className="view-coleta__section">
-      <h3 className="view-coleta__section-title">
-        {icon}
-        <span>{title}</span>
-      </h3>
-
-      <div className={`view-coleta__grid view-coleta__grid--${columns}`}>
-        {children}
-      </div>
-    </section>
-  );
 }
 
 // =========================================================
@@ -152,55 +95,179 @@ function pontosDaColeta(coleta: ColetaDetalheData): PontoColeta[] {
     });
   }
 
+  // Ponto único usa a cor da coleta; as cores só distinguem quando há vários.
+  if (pontos.length === 1) pontos[0].cor = COR_COLETA;
+
   return pontos;
 }
 
-function MapaColeta({ coleta }: { coleta: ColetaDetalheData }) {
-  const pontos = pontosDaColeta(coleta);
+function LinkCoordenadas({ ponto }: { ponto: PontoColeta }) {
+  return (
+    <a
+      className="view-coleta__coordenadas"
+      href={`https://www.google.com/maps?q=${ponto.latitude},${ponto.longitude}`}
+      target="_blank"
+      rel="noreferrer"
+      title="Abrir no Google Maps"
+    >
+      {ponto.detalhe}
+    </a>
+  );
+}
 
-  if (pontos.length === 0) {
-    return (
-      <div className="view-coleta__mapa-vazio">
-        <MapPin size={15} />
-        <span>
-          Esta coleta não tem coordenadas: o formulário não pede GPS ou a pergunta
-          ficou sem resposta.
-        </span>
-      </div>
-    );
+/** Só quando há mais de um ponto: diz o que é cada cor do mapa. */
+function LegendaPontos({ pontos }: { pontos: PontoColeta[] }) {
+  return (
+    <ul className="view-coleta__mapa-legenda">
+      {pontos.map((ponto) => (
+        <li key={ponto.id}>
+          <span
+            className="view-coleta__mapa-marca"
+            style={{ background: ponto.cor }}
+            aria-hidden="true"
+          />
+          <span className="view-coleta__mapa-rotulo">{ponto.rotulo}</span>
+          <LinkCoordenadas ponto={ponto} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// =========================================================
+// RESUMO DA COLETA
+// =========================================================
+
+function textoAnexos(anexos: ColetaDetalheData["ANEXOS"]): string {
+  if (anexos.length === 0) return "Nenhum";
+
+  const pendentes = anexos.filter(
+    (anexo) => anexo.CO_ST_ENVIO !== DOMINIOS_JSON.STATUS_ENVIO_ANEXO.CONCLUIDO,
+  ).length;
+
+  return pendentes > 0
+    ? `${anexos.length} (${pendentes} pendente${pendentes > 1 ? "s" : ""})`
+    : String(anexos.length);
+}
+
+function Dado({ rotulo, children }: { rotulo: string; children: ReactNode }) {
+  return (
+    <div className="view-coleta__dado">
+      <dt>{rotulo}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
+
+/** Título e, abaixo, situação, mapa e tabela lado a lado (como no PDF). */
+function ResumoColeta({ coleta }: { coleta: ColetaDetalheData }) {
+  const [baixando, setBaixando] = useState(false);
+  const [erroPdf, setErroPdf] = useState<string | null>(null);
+
+  const pontos = pontosDaColeta(coleta);
+  const temMapa = pontos.length > 0;
+
+  async function baixarPdf() {
+    setBaixando(true);
+    setErroPdf(null);
+
+    try {
+      salvarArquivo(
+        await baixarBlob(API_PATHS.COLETA.PDF(coleta.CO_SEQ_COLETA)),
+        `coleta_${coleta.CO_SEQ_COLETA}_${coleta.DS_CODIGO_FORMULARIO}.pdf`,
+      );
+    } catch (err) {
+      setErroPdf(getApiErrorMessage(err, "Não foi possível gerar o PDF."));
+    } finally {
+      setBaixando(false);
+    }
   }
 
   return (
-    <div className="view-coleta__mapa-bloco">
-      <MapaPontos
-        pontos={pontos}
-        altura={300}
-        zoomPonto={13}
-        className="view-coleta__mapa"
+    <section className="view-coleta__resumo">
+      <CabecalhoCartao
+        icone={FileText}
+        titulo={coleta.NO_FORMULARIO ?? coleta.DS_CODIGO_FORMULARIO}
       />
 
-      <ul className="view-coleta__mapa-legenda">
-        {pontos.map((ponto) => (
-          <li key={ponto.id}>
-            <span
-              className="view-coleta__mapa-marca"
-              style={{ background: ponto.cor }}
-              aria-hidden="true"
+      {erroPdf && (
+        <div className="view-coleta__error view-coleta__erro-pdf" role="alert">
+          {erroPdf}
+        </div>
+      )}
+
+      <div
+        className={`view-coleta__resumo-corpo ${temMapa ? "view-coleta__resumo-corpo--mapa" : ""}`}
+      >
+        {temMapa && (
+          <div className="view-coleta__resumo-mapa">
+            <MapaPontos
+              pontos={pontos}
+              altura="100%"
+              zoomPonto={13}
+              className="view-coleta__mapa"
+              compacto
             />
-            <span className="view-coleta__mapa-rotulo">{ponto.rotulo}</span>
-            <span className="view-coleta__mapa-coord">{ponto.detalhe}</span>
-            <a
-              className="view-coleta__mapa-link"
-              href={`https://www.google.com/maps?q=${ponto.latitude},${ponto.longitude}`}
-              target="_blank"
-              rel="noreferrer"
+          </div>
+        )}
+
+        <div className="view-coleta__resumo-dados">
+          {/* SITUAÇÃO E PDF */}
+          <div
+            className={`view-coleta__situacao ${classeSituacao(coleta.CO_ST_SINCRONIZACAO)}`}
+          >
+            <span className="view-coleta__situacao-texto">
+              <strong>
+                {getDominioLabelByKey(
+                  "STATUS_SINCRONIZACAO_COLETA",
+                  coleta.CO_ST_SINCRONIZACAO,
+                )}
+              </strong>
+
+              {coleta.DT_SINCRONIZACAO && (
+                <span>em {formatDateTime(coleta.DT_SINCRONIZACAO)}</span>
+              )}
+            </span>
+
+            <button
+              type="button"
+              className="view-coleta__baixar"
+              onClick={() => void baixarPdf()}
+              disabled={baixando}
             >
-              Abrir no Google Maps
-            </a>
-          </li>
-        ))}
-      </ul>
-    </div>
+              {baixando ? (
+                <LoaderCircle size={14} className="view-coleta__spin" />
+              ) : (
+                <Download size={14} strokeWidth={2} />
+              )}
+              {baixando ? "Gerando..." : "Baixar PDF"}
+            </button>
+          </div>
+
+          <dl className="view-coleta__dados">
+            <Dado rotulo="Coletor">{coleta.NO_USUARIO ?? "Não informado"}</Dado>
+            <Dado rotulo="Data da coleta">{formatDateTime(coleta.DT_COLETA)}</Dado>
+
+            <Dado rotulo="Coordenadas">
+              {temMapa ? <LinkCoordenadas ponto={pontos[0]} /> : "Não informadas"}
+            </Dado>
+            <Dado rotulo="Dispositivo">{coleta.DS_DISPOSITIVO}</Dado>
+
+            <Dado rotulo="Código e versão do formulário">
+              {coleta.DS_CODIGO_FORMULARIO} · v{coleta.NU_VERSAO_FORMULARIO}
+            </Dado>
+            <Dado rotulo="Anexos">{textoAnexos(coleta.ANEXOS)}</Dado>
+
+            <Dado rotulo="Identificador no aparelho">
+              {coleta.DS_CLIENT_UUID}
+            </Dado>
+            <Dado rotulo="Edições no aparelho">{coleta.NU_VERSAO}</Dado>
+          </dl>
+        </div>
+      </div>
+
+      {pontos.length > 1 && <LegendaPontos pontos={pontos} />}
+    </section>
   );
 }
 
@@ -276,101 +343,15 @@ export function ViewColeta({ coletaId }: ViewColetaProps) {
     return <div className="view-coleta__empty">Coleta não encontrada.</div>;
   }
 
-  const anexosPendentes = coleta.ANEXOS.filter(
-    (anexo) => anexo.CO_ST_ENVIO !== DOMINIOS_JSON.STATUS_ENVIO_ANEXO.CONCLUIDO,
-  ).length;
-
   // =======================================================
   // RENDER
   // =======================================================
 
   return (
     <div className="view-coleta-wrapper">
-      <div className="view-coleta">
-        {/* IDENTIFICAÇÃO */}
-        <MetadataSection
-          title="Identificação"
-          icon={<ClipboardList size={16} />}
-          columns={3}
-        >
-          <MetadataField
-            label="Formulário"
-            value={coleta.NO_FORMULARIO ?? coleta.DS_CODIGO_FORMULARIO}
-            fullWidth
-          />
-
-          <MetadataField
-            label="Versão do formulário"
-            value={`${coleta.DS_CODIGO_FORMULARIO} · v${coleta.NU_VERSAO_FORMULARIO}`}
-          />
-
-          <MetadataField label="Coletor" value={coleta.NO_USUARIO} />
-
-          <MetadataField label="Dispositivo" value={coleta.DS_DISPOSITIVO} />
-
-          <MetadataField
-            label="Data da coleta"
-            value={formatDateTime(coleta.DT_COLETA)}
-          />
-
-          <MetadataField
-            label="Identificador no aparelho"
-            value={coleta.DS_CLIENT_UUID}
-            fullWidth
-          />
-        </MetadataSection>
-
-        {/* LOCALIZAÇÃO */}
-        <section className="view-coleta__section">
-          <h3 className="view-coleta__section-title">
-            <MapPin size={16} />
-            <span>Localização</span>
-          </h3>
-
-          <MapaColeta coleta={coleta} />
-        </section>
-
-        {/* SINCRONIZAÇÃO */}
-        <MetadataSection
-          title="Sincronização"
-          icon={<RefreshCw size={16} />}
-          columns={3}
-        >
-          <MetadataField
-            label="Situação"
-            value={getDominioLabelByKey(
-              "STATUS_SINCRONIZACAO_COLETA",
-              coleta.CO_ST_SINCRONIZACAO,
-            )}
-          />
-
-          <MetadataField
-            label="Sincronizada em"
-            value={
-              coleta.DT_SINCRONIZACAO
-                ? formatDateTime(coleta.DT_SINCRONIZACAO)
-                : null
-            }
-          />
-
-          <MetadataField label="Edições no aparelho" value={coleta.NU_VERSAO} />
-
-          <MetadataField
-            label="Anexos"
-            value={
-              coleta.ANEXOS.length === 0
-                ? "Nenhum"
-                : anexosPendentes > 0
-                  ? `${coleta.ANEXOS.length} (${anexosPendentes} pendente${anexosPendentes > 1 ? "s" : ""})`
-                  : String(coleta.ANEXOS.length)
-            }
-          />
-        </MetadataSection>
-      </div>
+      <ResumoColeta coleta={coleta} />
 
       {/* RESPOSTAS */}
-      <h3 className="view-coleta__subtitle">Respostas</h3>
-
       <EstruturaFormulario
         estrutura={coleta.DS_ESTRUTURA}
         respostas={coleta.DS_RESPOSTAS}

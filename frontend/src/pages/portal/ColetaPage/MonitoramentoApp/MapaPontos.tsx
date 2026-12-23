@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { latLngBounds } from "leaflet";
 import {
+  AttributionControl,
   CircleMarker,
   MapContainer,
   TileLayer,
@@ -63,11 +64,14 @@ export function MapaPontos({
   altura = 260,
   className = "monitoramento-app__mapa",
   zoomPonto = 14,
+  compacto = false,
 }: {
   pontos: PontoMapa[];
-  altura?: number;
+  altura?: number | string;
   className?: string;
   zoomPonto?: number;
+  /** Miniatura: sem botões de zoom e só com o crédito obrigatório. */
+  compacto?: boolean;
 }) {
   return (
     <div className={className} style={{ height: altura }}>
@@ -75,8 +79,12 @@ export function MapaPontos({
         center={CENTRO_PADRAO}
         zoom={6}
         scrollWheelZoom={false}
+        zoomControl={!compacto}
+        attributionControl={!compacto}
         style={{ height: "100%", width: "100%" }}
       >
+        {compacto && <AttributionControl prefix={false} />}
+
         <TileLayer
           attribution='© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"

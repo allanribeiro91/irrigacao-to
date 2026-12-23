@@ -17,7 +17,7 @@ import { apiGet } from "../../../api/requests/get";
 import API_PATHS from "../../../api/paths";
 import { useUser } from "../../../providers/UserProvider/context";
 
-import { CardColeta } from "./CardColeta";
+import { CabecalhoColetas, CardColeta } from "./CardColeta";
 import { CabecalhoFormularios, CardFormulario } from "./CardFormulario";
 import { MonitoramentoApp } from "./MonitoramentoApp";
 import { ViewColeta } from "./ViewColeta";
@@ -277,23 +277,6 @@ export function ColetaPage() {
   // =========================================================
   // PDF
   // =========================================================
-  async function baixarPdf(coleta: ColetaData) {
-    setDownloading(true);
-
-    try {
-      const blob = await baixarBlob(API_PATHS.COLETA.PDF(coleta.CO_SEQ_COLETA));
-
-      salvarArquivo(
-        blob,
-        `coleta_${coleta.CO_SEQ_COLETA}_${coleta.DS_CODIGO_FORMULARIO}.pdf`,
-      );
-    } catch (err) {
-      setError(getApiErrorMessage(err, "Não foi possível gerar o PDF."));
-    } finally {
-      setDownloading(false);
-    }
-  }
-
   async function baixarPdfFormulario(
     formulario: ColetaFormularioData,
     numero: number,
@@ -344,11 +327,6 @@ export function ColetaPage() {
       titulo
     );
   })();
-
-  const panelSubtitle =
-    selecao?.tipo === "coleta"
-      ? (selecao.item.NO_FORMULARIO ?? selecao.item.DS_CODIGO_FORMULARIO)
-      : undefined;
 
   // =========================================================
   // RENDER
@@ -492,7 +470,8 @@ export function ColetaPage() {
             </div>
           ) : (
             <>
-              <div className="coleta-page__list">
+              <div className="coleta-page__tabela">
+                <CabecalhoColetas />
                 {coletasFiltradas.map((coleta) => (
                   <CardColeta
                     key={coleta.CO_SEQ_COLETA}
@@ -580,24 +559,8 @@ export function ColetaPage() {
         container={overlayContainer}
         width="60vw"
         title={panelTitle}
-        subtitle={panelSubtitle}
         headerActions={
-          selecao?.tipo === "coleta" ? (
-            <button
-              type="button"
-              className="coleta-page__icon-button"
-              onClick={() => void baixarPdf(selecao.item)}
-              disabled={downloading}
-              title="Baixar PDF da coleta"
-              aria-label="Baixar PDF da coleta"
-            >
-              {downloading ? (
-                <LoaderCircle size={17} className="coleta-page__spin" />
-              ) : (
-                <Download size={17} strokeWidth={1.8} />
-              )}
-            </button>
-          ) : selecao?.tipo === "formulario" && versaoFormulario !== null ? (
+          selecao?.tipo === "formulario" && versaoFormulario !== null ? (
             <button
               type="button"
               className="coleta-page__pdf-button"

@@ -566,6 +566,100 @@
 }
 
 /* =========================================================
+   RESPOSTAS DA COLETA
+   ========================================================= */
+
+/* Um cartão só: cabeçalho com o total, busca e seções */
+
+.estrutura-formulario--respostas {
+  gap: 0;
+
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 10px;
+
+  background: var(--color-surface);
+
+  overflow: hidden;
+}
+
+.estrutura-formulario--respostas .estrutura-formulario__toolbar {
+  gap: 10px;
+
+  margin: 0;
+  padding: 8px 12px;
+
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.estrutura-formulario--respostas .estrutura-formulario__secao {
+  border: 0;
+  border-radius: 0;
+}
+
+.estrutura-formulario--respostas
+  .estrutura-formulario__secao
+  + .estrutura-formulario__secao {
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.estrutura-formulario--respostas .estrutura-formulario__secao-contagem {
+  min-width: 62px;
+
+  box-sizing: border-box;
+}
+
+.estrutura-formulario--respostas .estrutura-formulario__vazio {
+  border: 0;
+}
+
+.estrutura-formulario--respostas
+  .estrutura-formulario__secao--fechada
+  .estrutura-formulario__secao-header {
+  border-bottom: 0;
+  background: var(--color-surface);
+}
+
+.estrutura-formulario--respostas
+  .estrutura-formulario__secao--fechada
+  .estrutura-formulario__secao-header:hover {
+  background: var(--color-background-deep);
+}
+
+.estrutura-formulario__secao-contagem--parcial {
+  background: var(--color-warning-subtle, #fff8e1);
+  color: var(--color-warning, #a16207);
+}
+
+/* Pergunta à esquerda, resposta à direita */
+
+.estrutura-formulario--respostas .estrutura-formulario__pergunta {
+  padding: 7px 12px 7px 32px;
+}
+
+.estrutura-formulario--respostas .estrutura-formulario__pergunta-corpo {
+  display: grid;
+  grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+  align-items: start;
+  gap: 4px 20px;
+}
+
+.estrutura-formulario--respostas .estrutura-formulario__rotulo {
+  color: var(--color-text-secondary);
+  font-weight: 400;
+}
+
+.estrutura-formulario--respostas .estrutura-formulario__resposta {
+  color: var(--color-text-primary);
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.estrutura-formulario--respostas .estrutura-formulario__resposta--vazia {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+/* =========================================================
    RESPONSIVIDADE
    ========================================================= */
 
@@ -577,6 +671,20 @@
   .estrutura-formulario__busca {
     order: 3;
     flex-basis: 100%;
+  }
+
+  /* Sem título, busca e botão cabem na mesma linha */
+  .estrutura-formulario--respostas .estrutura-formulario__toolbar {
+    flex-wrap: nowrap;
+  }
+
+  .estrutura-formulario--respostas .estrutura-formulario__busca {
+    order: 0;
+    flex-basis: 0;
+  }
+
+  .estrutura-formulario--respostas .estrutura-formulario__pergunta-corpo {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

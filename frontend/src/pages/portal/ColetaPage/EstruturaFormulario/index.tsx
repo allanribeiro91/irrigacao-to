@@ -8,6 +8,7 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   CircleDot,
+  ClipboardList,
   Clock,
   FileImage,
   GitBranch,
@@ -28,6 +29,7 @@ import {
 import API_PATHS from "../../../../api/paths";
 import { DOMINIOS_JSON } from "../../../../config/dominios";
 
+import { CabecalhoCartao } from "../CabecalhoCartao";
 import type {
   ColetaAnexoData,
   EstruturaFormulario as Estrutura,
@@ -359,6 +361,27 @@ function DefinicaoPergunta({
 }
 
 // =========================================================
+// CONTAGEM DE RESPOSTAS
+// =========================================================
+
+function Contagem({
+  respondidas,
+  total,
+}: {
+  respondidas: number;
+  total: number;
+}) {
+  return (
+    <span
+      className={`estrutura-formulario__secao-contagem ${respondidas < total ? "estrutura-formulario__secao-contagem--parcial" : ""}`}
+      title={`${respondidas} de ${total} respondidas`}
+    >
+      {respondidas} de {total}
+    </span>
+  );
+}
+
+// =========================================================
 // ESTRUTURA DO FORMULÁRIO
 // =========================================================
 
@@ -369,10 +392,9 @@ export function EstruturaFormulario({
 }: EstruturaFormularioProps) {
   const modoRespostas = respostas !== undefined;
 
-  // Na pré-visualização do formulário as seções começam recolhidas.
+  // As seções começam recolhidas: primeiro a visão geral, depois o detalhe.
   const [fechadas, setFechadas] = useState<Set<number>>(
-    () =>
-      new Set(modoRespostas ? [] : estrutura.secoes.map((_, indice) => indice)),
+    () => new Set(estrutura.secoes.map((_, indice) => indice)),
   );
   const [busca, setBusca] = useState("");
 
@@ -406,29 +428,61 @@ export function EstruturaFormulario({
 
   const termo = normalizarBusca(busca.trim());
 
+  // Nas respostas a busca olha o que foi respondido, não as opções disponíveis.
+  function textoResposta(pergunta: PerguntaEstrutura, valor: unknown): string[] {
+    if (estaVazio(valor)) return [];
+
+    if (pergunta.tipo === "MATRIZ" && valor && typeof valor === "object") {
+      const marcadas = Object.values(valor).flat().map(String);
+
+      return [
+        ...pergunta.linhas.map((linha) => linha.rotulo),
+        ...pergunta.opcoes
+          .filter((opcao) => marcadas.includes(opcao.valor))
+          .map((opcao) => opcao.rotulo),
+      ];
+    }
+
+    return [formatarResposta(pergunta, valor)];
+  }
+
+  function textoBusca(pergunta: PerguntaEstrutura): string {
+    const detalhes = respostas
+      ? textoResposta(pergunta, respostas[pergunta.codigo])
+      : [pergunta.ajuda ?? "", ...pergunta.opcoes.map((opcao) => opcao.rotulo)];
+
+    return normalizarBusca(
+      [pergunta.rotulo, pergunta.codigo, ...detalhes].join(" "),
+    );
+  }
+
   const secoes = estrutura.secoes.map((secao, indice) => {
     let perguntas = visiveis
       ? secao.perguntas.filter((pergunta) => visiveis.has(pergunta.codigo))
       : secao.perguntas;
 
+    const total = perguntas.length;
+    const respondidas = respostas
+      ? perguntas.filter((pergunta) => !estaVazio(respostas[pergunta.codigo]))
+          .length
+      : 0;
+
     if (termo) {
       perguntas = perguntas.filter((pergunta) =>
-        normalizarBusca(
-          [
-            pergunta.rotulo,
-            pergunta.codigo,
-            pergunta.ajuda ?? "",
-            ...pergunta.opcoes.map((opcao) => opcao.rotulo),
-          ].join(" "),
-        ).includes(termo),
+        textoBusca(pergunta).includes(termo),
       );
     }
 
-    return { secao, indice, perguntas };
+    return { secao, indice, perguntas, total, respondidas };
   });
 
   const encontradas = secoes.reduce(
     (total, item) => total + item.perguntas.length,
+    0,
+  );
+  const totalPerguntas = secoes.reduce((soma, item) => soma + item.total, 0);
+  const totalRespondidas = secoes.reduce(
+    (soma, item) => soma + item.respondidas,
     0,
   );
   const todasFechadas = fechadas.size === estrutura.secoes.length;
@@ -453,37 +507,50 @@ export function EstruturaFormulario({
   }
 
   return (
-    <div className="estrutura-formulario">
-      {/* FERRAMENTAS (PRÉ-VISUALIZAÇÃO) */}
-      {!modoRespostas && (
-        <div className="estrutura-formulario__toolbar">
-          <h3 className="estrutura-formulario__titulo">Perguntas</h3>
-
-          <label className="estrutura-formulario__busca">
-            <Search size={13} />
-            <input
-              type="search"
-              value={busca}
-              onChange={(event) => setBusca(event.target.value)}
-              placeholder="Buscar pergunta"
-              aria-label="Buscar perguntas"
-            />
-          </label>
-
-          <button
-            type="button"
-            className="estrutura-formulario__alternar"
-            onClick={alternarTodas}
-          >
-            {todasFechadas ? (
-              <ChevronsUpDown size={13} />
-            ) : (
-              <ChevronsDownUp size={13} />
-            )}
-            {todasFechadas ? "Expandir tudo" : "Recolher tudo"}
-          </button>
-        </div>
+    <div
+      className={`estrutura-formulario ${modoRespostas ? "estrutura-formulario--respostas" : ""}`}
+    >
+      {/* CABEÇALHO DAS RESPOSTAS: total na mesma coluna das contagens das seções */}
+      {modoRespostas && (
+        <CabecalhoCartao icone={ClipboardList} titulo="Respostas do formulário">
+          <Contagem respondidas={totalRespondidas} total={totalPerguntas} />
+        </CabecalhoCartao>
       )}
+
+      {/* FERRAMENTAS */}
+      <div className="estrutura-formulario__toolbar">
+        {!modoRespostas && (
+          <h3 className="estrutura-formulario__titulo">Perguntas</h3>
+        )}
+
+        <label className="estrutura-formulario__busca">
+          <Search size={13} />
+          <input
+            type="search"
+            value={busca}
+            onChange={(event) => setBusca(event.target.value)}
+            placeholder={
+              modoRespostas ? "Buscar pergunta ou resposta" : "Buscar pergunta"
+            }
+            aria-label={
+              modoRespostas ? "Buscar perguntas e respostas" : "Buscar perguntas"
+            }
+          />
+        </label>
+
+        <button
+          type="button"
+          className="estrutura-formulario__alternar"
+          onClick={alternarTodas}
+        >
+          {todasFechadas ? (
+            <ChevronsUpDown size={13} />
+          ) : (
+            <ChevronsDownUp size={13} />
+          )}
+          {todasFechadas ? "Expandir tudo" : "Recolher tudo"}
+        </button>
+      </div>
 
       {termo && encontradas === 0 && (
         <div className="estrutura-formulario__vazio">
@@ -491,7 +558,7 @@ export function EstruturaFormulario({
         </div>
       )}
 
-      {secoes.map(({ secao, indice, perguntas }) => {
+      {secoes.map(({ secao, indice, perguntas, total, respondidas }) => {
         if (perguntas.length === 0) return null;
 
         // Durante a busca, as seções com resultado ficam abertas.
@@ -519,19 +586,23 @@ export function EstruturaFormulario({
                 <span className="estrutura-formulario__secao-titulo">
                   {secao.titulo}
                 </span>
-                {secao.descricao && (
+                {secao.descricao && (aberta || !modoRespostas) && (
                   <span className="estrutura-formulario__secao-descricao">
                     {secao.descricao}
                   </span>
                 )}
               </span>
 
-              <span
-                className="estrutura-formulario__secao-contagem"
-                title={`${perguntas.length} ${perguntas.length === 1 ? "pergunta" : "perguntas"}`}
-              >
-                {perguntas.length}
-              </span>
+              {modoRespostas ? (
+                <Contagem respondidas={respondidas} total={total} />
+              ) : (
+                <span
+                  className="estrutura-formulario__secao-contagem"
+                  title={`${perguntas.length} ${perguntas.length === 1 ? "pergunta" : "perguntas"}`}
+                >
+                  {perguntas.length}
+                </span>
+              )}
             </button>
 
             {aberta && (
@@ -541,7 +612,7 @@ export function EstruturaFormulario({
                     key={pergunta.codigo}
                     className="estrutura-formulario__pergunta"
                   >
-                    <IconeTipo tipo={pergunta.tipo} />
+                    {!modoRespostas && <IconeTipo tipo={pergunta.tipo} />}
 
                     <div className="estrutura-formulario__pergunta-corpo">
                       <span className="estrutura-formulario__rotulo">

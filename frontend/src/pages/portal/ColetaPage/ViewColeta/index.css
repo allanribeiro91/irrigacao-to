@@ -510,13 +510,6 @@
    MAPA DA COLETA
    ========================================================= */
 
-.view-coleta__mapa-bloco {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-
 .view-coleta__mapa {
   position: relative;
   z-index: 0;
@@ -541,9 +534,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  gap: 2px 6px;
 
-  font-size: 12px;
+  font-size: 11.5px;
   line-height: 1.4;
 }
 
@@ -563,33 +556,244 @@
   font-weight: 600;
 }
 
-.view-coleta__mapa-coord {
-  color: var(--color-text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-
-.view-coleta__mapa-link {
-  margin-left: auto;
-
+.view-coleta__coordenadas {
   color: var(--color-primary);
-  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   text-decoration: none;
 }
 
-.view-coleta__mapa-link:hover {
+.view-coleta__coordenadas:hover {
   text-decoration: underline;
 }
 
-.view-coleta__mapa-vazio {
+/* =========================================================
+   RESUMO DA COLETA
+   ========================================================= */
+
+.view-coleta__resumo {
+  min-width: 0;
+
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 10px;
+
+  background: var(--color-surface);
+
+  overflow: hidden;
+}
+
+/* Baixar PDF: trecho final da faixa de situação, na altura dela */
+
+.view-coleta__baixar {
+  display: inline-flex;
+  align-items: center;
+  align-self: stretch;
+  flex-shrink: 0;
+  gap: 6px;
+
+  padding: 0 14px;
+
+  border: 0;
+  border-left: 1px solid var(--color-primary-border);
+
+  background: var(--color-primary-subtle);
+  color: var(--color-primary);
+
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.view-coleta__baixar:hover:not(:disabled) {
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+}
+
+.view-coleta__baixar:active:not(:disabled) {
+  background: var(--color-primary-active);
+}
+
+.view-coleta__baixar:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.view-coleta__baixar:disabled {
+  cursor: progress;
+}
+
+.view-coleta__baixar .view-coleta__spin {
+  color: inherit;
+}
+
+.view-coleta__erro-pdf {
+  margin: 12px 12px 0;
+}
+
+.view-coleta__resumo-corpo {
+  padding: 12px;
+}
+
+.view-coleta__resumo .view-coleta__mapa-legenda {
+  padding: 0 12px 12px;
+}
+
+/* Mapa à esquerda, da altura da tabela */
+
+.view-coleta__resumo-corpo--mapa {
+  display: grid;
+  grid-template-columns: 212px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.view-coleta__resumo-mapa {
+  position: relative;
+}
+
+.view-coleta__resumo-mapa .view-coleta__mapa {
+  position: absolute;
+  inset: 0;
+
+  box-sizing: border-box;
+}
+
+.view-coleta__resumo-mapa .leaflet-control-attribution {
+  font-size: 9px;
+}
+
+/* Tabela de dados: as linhas são o fundo aparecendo entre as células */
+
+.view-coleta__dados {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 1px;
+
+  margin: 0;
+
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 6px;
+
+  background: var(--color-border-subtle);
+
+  overflow: hidden;
+}
+
+.view-coleta__dado {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+
+  min-width: 0;
+  padding: 4px 12px;
+
+  background: var(--color-surface);
+}
+
+.view-coleta__dado dt {
+  color: var(--color-text-muted);
+
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.view-coleta__dado dd {
+  margin: 0;
+
+  color: var(--color-text-primary);
+
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.45;
+
+  overflow-wrap: anywhere;
+}
+
+/* Situação em destaque, acima da tabela */
+
+.view-coleta__resumo-dados {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  min-width: 0;
+}
+
+.view-coleta__resumo .view-coleta__situacao {
   display: flex;
   align-items: center;
   gap: 8px;
 
-  padding: 12px 14px;
+  padding-left: 12px;
 
-  border: 1px dashed var(--color-border-subtle);
+  overflow: hidden;
+
+  border-width: 1px;
+  border-style: solid;
   border-radius: 6px;
 
+  background: var(--color-surface);
+
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.view-coleta__situacao.situacao-coleta--ok {
+  border-color: var(--color-success, #2e7d32);
+  color: var(--color-success, #2e7d32);
+}
+
+.view-coleta__situacao.situacao-coleta--atencao {
+  border-color: var(--color-warning, #a16207);
+  color: var(--color-warning, #a16207);
+}
+
+.view-coleta__situacao.situacao-coleta--erro {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.view-coleta__situacao::before {
+  content: "";
+
+  flex-shrink: 0;
+
+  width: 8px;
+  height: 8px;
+
+  border-radius: 50%;
+
+  background: currentColor;
+}
+
+.view-coleta__situacao strong {
+  font-weight: 650;
+}
+
+.view-coleta__situacao-texto {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0 8px;
+
+  min-width: 0;
+  padding: 6px 0;
+}
+
+.view-coleta__situacao-texto span {
   color: var(--color-text-secondary);
-  font-size: 12px;
+}
+
+@media (max-width: 680px) {
+  .view-coleta__resumo-corpo--mapa {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .view-coleta__resumo-mapa {
+    min-height: 180px;
+  }
 }

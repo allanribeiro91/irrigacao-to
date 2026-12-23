@@ -8,6 +8,7 @@ import type {
   RespostasColeta,
   TipoAcaoCondicao,
 } from "./type";
+import { DOMINIOS_JSON } from "../../../config/dominios";
 
 export function formatCoordenadas(
   latitude: number | null,
@@ -457,4 +458,17 @@ export function precisaoGps(metros: number | null | undefined): string {
   return metros >= 1000
     ? `±${(metros / 1000).toFixed(1)} km`
     : `±${Math.round(metros)} m`;
+}
+
+const STATUS = DOMINIOS_JSON.STATUS_SINCRONIZACAO_COLETA;
+
+/** Cor da etiqueta de situação da coleta (classes em ViewColeta/index.css). */
+export function classeSituacao(status: number): string {
+  if (status === STATUS.SINCRONIZADO || status === STATUS.ATUALIZADO) {
+    return "situacao-coleta--ok";
+  }
+
+  if (status === STATUS.ERRO) return "situacao-coleta--erro";
+
+  return "situacao-coleta--atencao";
 }
